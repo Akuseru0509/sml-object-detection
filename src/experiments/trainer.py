@@ -12,7 +12,7 @@ from typing import Any
 
 import torch
 from torch import Tensor
-from torch.optim import AdamW
+from torch.optim import AdamW, SGD, Optimizer
 from torch.optim.lr_scheduler import LambdaLR
 from torch.utils.data import DataLoader
 
@@ -66,7 +66,7 @@ def _move(value: Any, device: torch.device) -> Any:
     return value
 
 
-def _scheduler(optimizer: AdamW, training: dict[str, Any]) -> LambdaLR | None:
+def _scheduler(optimizer: Optimizer, training: dict[str, Any]) -> LambdaLR | None:
     name = str(training["scheduler"]).lower()
     if name == "none":
         return None
@@ -115,17 +115,38 @@ class TorchDetectionTrainer:
         self.class_names = tuple(config["data"]["class_names"])
         self.device = resolve_device(config["runtime"]["device"])
         self.model.to(self.device)
+        image_size = int(self.training["image_size"])
         if config["model_key"] == "cnn":
             self.model.detector.roi_heads.score_thresh = float(
                 config["evaluation"]["confidence_threshold"]
             )
-        if str(self.training["optimizer"]).lower() != "adamw":
-            raise ValueError("The initial trainer supports optimizer: adamw")
-        self.optimizer = AdamW(
-            (parameter for parameter in model.parameters() if parameter.requires_grad),
-            lr=float(self.training["learning_rate"]),
-            weight_decay=float(self.training["weight_decay"]),
+            self.model.detector.transform.min_size = (image_size,)
+            self.model.detector.transform.max_size = image_size
+        else:
+            self.model.processor.size = {"height": image_size, "width": image_size}
+        parameters = (
+            parameter for parameter in model.parameters() if parameter.requires_grad
         )
+        optimizer_name = str(self.training["optimizer"]).lower()
+        learning_rate = float(self.training["learning_rate"])
+        weight_decay = float(self.training["weight_decay"])
+        momentum = float(self.training["momentum"])
+        if optimizer_name == "adamw":
+            self.optimizer = AdamW(
+                parameters,
+                lr=learning_rate,
+                betas=(momentum, 0.999),
+                weight_decay=weight_decay,
+            )
+        elif optimizer_name == "sgd":
+            self.optimizer = SGD(
+                parameters,
+                lr=learning_rate,
+                momentum=momentum,
+                weight_decay=weight_decay,
+            )
+        else:
+            raise ValueError("training.optimizer must be adamw or sgd")
         self.scheduler = _scheduler(self.optimizer, self.training)
         amp_enabled = bool(self.training["amp"]) and self.device.type == "cuda"
         self.amp_enabled = amp_enabled

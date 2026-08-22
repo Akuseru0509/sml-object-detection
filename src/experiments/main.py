@@ -6,6 +6,7 @@ import argparse
 import json
 import shutil
 import time
+from types import MethodType
 from pathlib import Path
 from typing import Any
 
@@ -141,6 +142,25 @@ def train_yolo(
         model.load(native_last, map_location=device)
 
     training = config["training"]
+    max_grad_norm = float(training["max_grad_norm"])
+
+    def configure_gradient_clipping(trainer: Any) -> None:
+        import torch
+
+        def optimizer_step(instance: Any) -> None:
+            instance.scaler.unscale_(instance.optimizer)
+            torch.nn.utils.clip_grad_norm_(
+                instance.model.parameters(), max_norm=max_grad_norm
+            )
+            instance.scaler.step(instance.optimizer)
+            instance.scaler.update()
+            instance.optimizer.zero_grad()
+            if instance.ema:
+                instance.ema.update(instance.model)
+
+        trainer.optimizer_step = MethodType(optimizer_step, trainer)
+
+    model.detector.add_callback("on_train_start", configure_gradient_clipping)
     options: dict[str, Any] = {
         "epochs": int(training["epochs"]),
         "batch": int(training["batch_size"]),
@@ -148,7 +168,12 @@ def train_yolo(
         "workers": int(training["num_workers"]),
         "lr0": float(training["learning_rate"]),
         "weight_decay": float(training["weight_decay"]),
-        "optimizer": "AdamW",
+        "momentum": float(training["momentum"]),
+        "optimizer": (
+            "AdamW"
+            if str(training["optimizer"]).lower() == "adamw"
+            else "SGD"
+        ),
         "cos_lr": str(training["scheduler"]).lower() == "cosine",
         "warmup_epochs": int(training["warmup_epochs"]),
         "amp": bool(training["amp"]),
