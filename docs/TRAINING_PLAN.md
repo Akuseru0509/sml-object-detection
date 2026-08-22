@@ -58,7 +58,9 @@ model:
 training:
   epochs: 50
   batch_size: 4
+  image_size: 800
   learning_rate: 0.0001
+  momentum: 0.9
   weight_decay: 0.0001
   num_workers: 4
   optimizer: adamw

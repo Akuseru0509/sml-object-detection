@@ -23,6 +23,7 @@ SECTION_KEYS = {
         "batch_size",
         "image_size",
         "learning_rate",
+        "momentum",
         "weight_decay",
         "num_workers",
         "optimizer",
@@ -51,7 +52,9 @@ REQUIRED_KEYS = {
     "training": {
         "epochs",
         "batch_size",
+        "image_size",
         "learning_rate",
+        "momentum",
         "weight_decay",
         "num_workers",
         "optimizer",
@@ -185,8 +188,14 @@ def load_config(
             raise ValueError(f"{positive_key} must be at least one")
     if float(training["learning_rate"]) <= 0:
         raise ValueError("learning_rate must be positive")
+    if not 0.0 <= float(training["momentum"]) < 1.0:
+        raise ValueError("momentum must be in [0, 1)")
     if float(training["weight_decay"]) < 0:
         raise ValueError("weight_decay cannot be negative")
+    if str(training["optimizer"]).lower() not in {"adamw", "sgd"}:
+        raise ValueError("optimizer must be adamw or sgd")
+    if str(training["scheduler"]).lower() not in {"cosine", "none"}:
+        raise ValueError("scheduler must be cosine or none")
     if int(training["warmup_epochs"]) < 0:
         raise ValueError("warmup_epochs cannot be negative")
     if int(training["early_stopping_patience"]) < 0:
@@ -194,8 +203,8 @@ def load_config(
     flip_probability = float(training["horizontal_flip_probability"])
     if not 0.0 <= flip_probability <= 1.0:
         raise ValueError("horizontal_flip_probability must be in [0, 1]")
-    if model_key == "yolo" and int(training.get("image_size", 0)) < 1:
-        raise ValueError("YOLO training.image_size must be at least one")
+    if int(training.get("image_size", 0)) < 1:
+        raise ValueError("training.image_size must be at least one")
 
     thresholds = resolved["evaluation"]["iou_thresholds"]
     if not isinstance(thresholds, list) or not thresholds:
