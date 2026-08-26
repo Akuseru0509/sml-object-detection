@@ -985,3 +985,230 @@ Kiểm tra tĩnh hiện tại:
 Các path vẫn cố ý để `None`; người chạy phải điền Kaggle Input/Working paths và
 đính kèm đúng pretrained artifacts. Việc compile và kiểm tra tĩnh không thay thế
 cho một lần chạy end-to-end ngắn trên đúng Kaggle image trước khi train dài hạn.
+
+## 14. Tái kiểm tra sau pull `f56d3de`
+
+Repo được kiểm tra lại tại commit `f56d3de` (`bugfix: fix bug lan 1`). Worktree
+sạch tại thời điểm review. Đây vẫn là review tĩnh; không có dataset và pretrained
+artifact thật để chạy training trên Kaggle GPU.
+
+### 14.1. Kết quả kiểm tra tự động
+
+Các lệnh kiểm tra hiện tại đều đạt:
+
+```text
+python tests/compile_notebooks.py
+  compiled_notebooks=7 failures=0
+
+python -m unittest discover -s tests -v
+  Ran 8 tests - OK
+
+python -m compileall -q src tests
+  OK
+
+git diff --check
+  OK
+```
+
+Pyflakes không tìm thấy undefined name trong `src/` hoặc `tests/`. Trong notebook
+còn 24 cảnh báo mức cleanup như unused import/redefinition, không phải lỗi chặn
+chạy. Cả 7 notebook pipeline đều không có execution count hoặc saved output, nên
+repo vẫn chưa chứa bằng chứng Run All thành công.
+
+### 14.2. Bảng trạng thái chính thức
+
+Quy ước trạng thái:
+
+- `SOLVED`: lỗi cũ đã được sửa và có kiểm tra tĩnh/regression test tương ứng.
+- `PARTIALLY SOLVED`: đã có bản sửa nhưng hợp đồng vẫn chưa đầy đủ.
+- `UNRESOLVED`: chưa được sửa hoặc chưa có bằng chứng cần thiết để đóng vấn đề.
+
+#### Các vấn đề đã `SOLVED`
+
+| Hạng mục cũ | Trạng thái tại `f56d3de` |
+| --- | --- |
+| Syntax ghi label và nhiều bbox bị nối liền | `SOLVED` |
+| Thiếu `shutil` | `SOLVED` |
+| AP match vào ground truth đã dùng | `SOLVED` |
+| Thiếu AP50/AP75/mAP50-95 và per-class AP chung | `SOLVED` |
+| Bbox dùng scale lý tưởng thay vì scale sau rounding | `SOLVED` |
+| Prediction CNN/RT-DETR chưa về tọa độ ảnh nguồn | `SOLVED` |
+| RT-DETR artifact thiếu config/processor | `SOLVED` — dùng `save_pretrained()` |
+| Checkpoint notebook không tương thích loader `src` | `SOLVED` cho inference checkpoint |
+| Sai khác `license_plate`/`license_plate_2line` | `SOLVED` |
+| Dependency notebook dùng khoảng phiên bản quá rộng | `SOLVED` — exact pin trong notebook |
+| Không kiểm tra loại/cấu trúc pretrained | `SOLVED` ở mức structural validation |
+
+#### Các vấn đề chưa được đóng
+
+| Hạng mục | Trạng thái tại `f56d3de` | Lý do chưa đóng |
+| --- | --- | --- |
+| Split chỉ cân bằng số ảnh | `PARTIALLY SOLVED` | Đã group/class-aware nhưng vẫn là heuristic, chưa bảo đảm đúng tỷ lệ histogram |
+| Không có output vehicle type | `PARTIALLY SOLVED` | Đã có output một cặp, chưa hỗ trợ association đa vehicle/plate |
+| Resume notebook không lưu patience/RNG | `PARTIALLY SOLVED` | Đã lưu phần chính, chưa khóa toàn config và DataLoader state |
+| Không có automated regression tests | `PARTIALLY SOLVED` | Đã có 8 test nhưng phần lớn là compile/source contract |
+| Chạy end-to-end trên Kaggle | `UNRESOLVED` | Chưa có smoke test với GPU, dataset và pretrained thật |
+| Kaggle pip khi Internet tắt | `UNRESOLVED` | Chưa có nhánh cài wheel local hoặc bỏ qua pip theo version có sẵn |
+| Test-set leakage trong quy trình tuning | `UNRESOLVED` | Notebook vẫn tự động evaluate test ngay sau training |
+
+Việc dùng `ap_result[5]` cho AP và `ap_result[6]` cho class ID khớp API
+`ap_per_class` của đúng bản `ultralytics==8.4.115`. Custom YOLO trainer cũng khớp
+chữ ký `validate()` và `optimizer_step()` của bản đã pin. Vì đã pin exact version,
+phần phụ thuộc API nội bộ này hiện nhất quán về mặt source.
+
+### 14.3. Resize và bbox sau bản sửa
+
+Pipeline hiện tại đúng về hình học:
+
+- Faster R-CNN nhận ảnh gốc; `GeneralizedRCNNTransform` tự resize giữ aspect ratio
+  với `min_size=800`, `max_size=1333`, và output được post-process về size ảnh vào.
+- RT-DETR nhận ảnh letterbox `640x640`; bbox dùng đúng `scale_x`, `scale_y`, offset
+  thực tế sau rounding.
+- Prediction RT-DETR được decode trong canvas 640 rồi inverse-letterbox và clamp
+  về chiều cao/rộng ảnh nguồn.
+- YOLO dùng loader/post-process native và trả bbox theo pixel ảnh nguồn.
+- Metric chung vì vậy so sánh prediction và target trong cùng hệ tọa độ nguồn.
+
+Kết luận: ảnh đầu vào nhiều size không còn làm bbox bị scale sai theo code hiện
+tại. Resize vẫn có thể làm mất chi tiết thị giác của plate nhỏ; đây là vấn đề chất
+lượng input chứ không phải lỗi tọa độ bbox.
+
+### 14.4. Pretrained input và dependency Kaggle
+
+Ba loại pretrained hiện được nhập như sau:
+
+- YOLO: file local `.pt`; code kiểm tra file tồn tại và model có task `detect`.
+- CNN: file state dict Faster R-CNN ResNet-50 FPN v2 với COCO head 91 class; code
+  kiểm tra một số key quan trọng và kích thước classification head trước khi đổi
+  sang head 6/1 nhãn.
+- RT-DETRv2: thư mục local có `config.json`, `preprocessor_config.json` và ít nhất
+  một file weights; code kiểm tra `model_type` là `rt_detr` hoặc `rt_detr_v2` và
+  dùng `local_files_only=True`.
+
+Cell môi trường của mỗi notebook cài:
+
+```text
+PyYAML==6.0.2
+transformers==4.49.0
+ultralytics==8.4.115
+```
+
+Notebook dựa vào `torch`, `torchvision`, NumPy và Pillow có sẵn trong Kaggle rồi
+in version runtime để người chạy đối chiếu. `torch==2.13.0` và
+`torchvision==0.28.0` là một cặp phát hành tương ứng; Ultralytics 8.4.115 có phát
+hành chính thức và hỗ trợ YOLO26.
+
+Vấn đề còn lại: cell `pip install` vẫn cần Kaggle Internet hoặc wheel local.
+`HF_HUB_OFFLINE=1` và `TRANSFORMERS_OFFLINE=1` chỉ chặn truy cập Hugging Face Hub,
+không làm pip hoạt động offline.
+
+### 14.5. Danh sách vấn đề cũ chưa được fix hoàn toàn
+
+#### A. `UNRESOLVED` — chưa có Kaggle smoke test thật — mức cao
+
+Compile/contract test không kiểm tra được CUDA kernel, mức VRAM, DataLoader worker,
+tốc độ I/O, nội dung checkpoint hoặc sự tương thích của Kaggle image thực tế. Cần
+chạy tối thiểu 1 epoch trên một subset nhỏ cho cả ba backend trước khi train 50
+epoch.
+
+#### B. `PARTIALLY SOLVED` — output vehicle–plate chỉ hỗ trợ một cặp mỗi ảnh — mức trung bình
+
+`format_task_predictions()` chọn đúng một plate có confidence cao nhất. Vehicle
+được chọn là bbox nhỏ nhất chứa tâm plate; nếu không có bbox chứa tâm, code fallback
+sang vehicle có confidence cao nhất trong toàn ảnh. Với ảnh có nhiều vehicle/plate,
+fallback này có thể ghép sai và các plate còn lại bị bỏ. Object-detection metrics
+vẫn tính mọi bbox, nhưng `test_predictions.json` chưa phải output association đa
+object đầy đủ.
+
+#### C. `PARTIALLY SOLVED` — resume chưa khóa toàn bộ training contract — mức thấp đến trung bình
+
+Notebook kiểm tra `model_key`, task và class names, nhưng chưa từ chối resume khi
+thay đổi các giá trị ngữ nghĩa như image size, pretrained architecture/path,
+optimizer hoặc learning rate. Checkpoint đã lưu config nhưng chưa so sánh config
+đó với config hiện tại. Ngoài ra DataLoader worker/generator state không được lưu
+riêng; với augmentation hiện đang tắt thì ảnh hưởng nhỏ, nhưng chưa phải tái lập
+bit-for-bit.
+
+#### D. `PARTIALLY SOLVED` — automated tests còn thiên về contract chuỗi — mức thấp
+
+Các test notebook hiện chủ yếu kiểm tra fragment source tồn tại và cell compile.
+Chúng chưa thực thi trực tiếp:
+
+- round-trip bbox trên nhiều aspect ratio;
+- CNN và RT-DETR collator bằng processor/model thật;
+- artifact save/load cho cả ba backend;
+- custom YOLO trainer với đúng package đã pin;
+- trường hợp nhiều plate/vehicle trong một ảnh;
+- split trên dataset giả có class hiếm và duplicate group lớn.
+
+#### E. `PARTIALLY SOLVED` — split vẫn là heuristic — mức thấp
+
+Split mới bảo đảm group gần trùng không bị tách và yêu cầu coverage khi một class
+có mặt trong ít nhất ba similarity group. Nó không bảo đảm histogram mỗi class đạt
+đúng tỷ lệ 80/10/10. Cần kiểm tra `split_manifest.json` và class inventory; các
+group rất lớn hoặc class hiếm vẫn có thể làm validation/test lệch đáng kể.
+
+#### F. `UNRESOLVED` — test set vẫn được evaluate tự động — rủi ro quy trình
+
+Notebook tách validation để chọn checkpoint đúng, nhưng vẫn tính và ghi test
+metrics ngay sau training. Không dùng các số test này để lặp hyperparameter/model
+selection; nếu dùng, test set sẽ trở thành validation thứ hai.
+
+#### G. `UNRESOLVED` — cài dependency khi Kaggle Internet tắt — mức trung bình
+
+Cell `pip install` vẫn cần package index. Hai biến offline của Hugging Face không
+giúp pip cài package. Chưa có nhánh dùng wheel từ Kaggle Dataset hoặc kiểm tra đúng
+version đã có sẵn rồi bỏ qua cài đặt.
+
+### 14.6. Danh sách vấn đề mới phát hiện tại `f56d3de`
+
+#### NEW-1. `requirements.txt` không khớp môi trường notebook/source — mức trung bình
+
+`requirements.txt` hiện không có `transformers` và `ultralytics`, trong khi source
+và notebook cần hai package này. File cũng pin `PyYAML==6.0.3`, khác
+`PyYAML==6.0.2` trong notebook. Cell Kaggle tự cài đủ ba package trực tiếp nên lỗi
+này không chặn chính notebook khi Internet bật, nhưng `pip install -r
+requirements.txt` chưa tái tạo được môi trường chạy toàn repo.
+
+Trạng thái: `UNRESOLVED`.
+
+#### NEW-2. `imgsz=640` có thể làm plate nhỏ mất thông tin — mức trung bình
+
+YOLO trước đây dùng 1280 nhưng hiện giảm xuống 640 để giảm VRAM; RT-DETR cũng dùng
+640. Bbox vẫn đúng sau resize, nhưng plate nhỏ có thể chỉ còn vài pixel. Notebook
+đã sinh `plate_size_stats.json`, song chưa có ngưỡng abort hoặc tự chọn image size.
+Cần đọc thống kê thật trước training. Nếu nhiều plate có chiều cao dưới 8–16 pixel,
+nên thử 960/1280, tiling hoặc crop strategy và giảm batch tương ứng.
+
+Trạng thái: `UNRESOLVED` cho đến khi có thống kê dataset thật và smoke test.
+
+#### NEW-3. Resume trong runner `src/` làm mất early-stopping counter — mức trung bình
+
+`TorchDetectionTrainer` khởi tạo lại `epochs_without_improvement = 0` sau resume,
+nên early-stopping patience của runner source chưa được phục hồi như trong notebook.
+
+Trạng thái: `UNRESOLVED`.
+
+#### NEW-4. Association có thể fallback sang vehicle không liên quan — mức trung bình
+
+Khi không có vehicle chứa tâm plate, code chọn vehicle có confidence cao nhất trong
+toàn ảnh. Với ảnh nhiều vehicle, kết quả có thể ghép plate với sai vehicle. Đây là
+phần chưa được thấy khi output vehicle type còn hoàn toàn thiếu ở bản cũ.
+
+Trạng thái: `UNRESOLVED`.
+
+### 14.7. Kết luận tại commit hiện tại
+
+Không còn lỗi tĩnh bắt buộc nào đã biết ngăn 7 notebook pipeline bắt đầu chạy.
+Mapping 6 nhãn và plate-only, pretrained adapters, resize bbox, inverse-letterbox,
+metric và artifact đã được sửa đúng đáng kể. Có thể chuyển sang Kaggle smoke test,
+nhưng chưa nên bấm training dài 50 epoch ngay.
+
+Thứ tự an toàn:
+
+1. Điền path và attach đúng pretrained artifacts.
+2. Bật Internet cho cell pip hoặc attach wheel local.
+3. Chạy split và kiểm tra manifest, staging preview, `plate_size_stats.json`.
+4. Chạy 1 epoch/subset cho từng backend với `CREATE_ARTIFACT_ZIP=True`.
+5. Load lại artifact, inference vài ảnh nhiều aspect ratio và vẽ bbox lên ảnh gốc.
+6. Chỉ sau khi các bước trên đạt mới chạy full dataset/50 epoch.
