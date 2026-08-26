@@ -25,9 +25,11 @@ class CNN(ObjectDetection):
         *,
         task: str = "plate_only",
         class_names: Sequence[str] | None = None,
-        plate_class_name: str = "license_plate",
+        plate_class_name: str = "license_plate_2line",
         pretrained: bool = True,
         learning_rate: float = 1e-4,
+        min_size: int = 800,
+        max_size: int = 1333,
     ) -> None:
         names = tuple(class_names or (plate_class_name,))
         super().__init__(
@@ -44,6 +46,8 @@ class CNN(ObjectDetection):
         self.detector = fasterrcnn_resnet50_fpn_v2(
             weights=weights,
             weights_backbone=None,
+            min_size=min_size,
+            max_size=max_size,
         )
         input_features = (
             self.detector.roi_heads.box_predictor.cls_score.in_features

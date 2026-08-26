@@ -21,7 +21,7 @@ class YOLO(ObjectDetection):
         *,
         task: str = "plate_only",
         class_names: Sequence[str] | None = None,
-        plate_class_name: str = "license_plate",
+        plate_class_name: str = "license_plate_2line",
         model_path: str = "yolo26n.pt",
         pretrained: bool = True,
         model_config: str = "yolo26n.yaml",

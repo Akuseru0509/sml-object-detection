@@ -6,7 +6,8 @@ model:
 training:
   epochs: 50
   batch_size: 8
-  image_size: 1280
+  image_size: 640
+  rect: false
   learning_rate: 0.001
   momentum: 0.9
   weight_decay: 0.0005
@@ -17,7 +18,7 @@ training:
   max_grad_norm: 10.0
   amp: true
   early_stopping_patience: 10
-  horizontal_flip_probability: 0.5
+  horizontal_flip_probability: 0.0
   cache: false
 
 evaluation:
@@ -33,13 +34,10 @@ runtime:
 tasks:
   vehicle_and_plate:
     data: data
-    class_names: [motorcycle, car, truck, bus, van, license_plate]
-    available: false
-    unavailable_reason: >-
-      The current data contains only plate segmentation classes and has no
-      vehicle-type bounding-box annotations.
+    class_names: [motorcycle, car, truck, bus, van, license_plate_2line]
+    available: true
   plate_only:
     data: data
-    class_names: [license_plate]
+    class_names: [license_plate_2line]
     available: true
-    class_remap: {0: 0, 1: 0}
+    class_remap: {5: 0}

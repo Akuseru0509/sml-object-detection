@@ -73,12 +73,19 @@ def _class_ap(
             true_positives.append(0.0)
             false_positives.append(1.0)
             continue
-        ious = box_iou(box.unsqueeze(0), gt_boxes).squeeze(0)
-        best_iou, best_index = ious.max(dim=0)
-        is_match = (
-            float(best_iou.item()) >= threshold
-            and not bool(matched[image_index][best_index])
-        )
+        available_indices = (~matched[image_index]).nonzero(
+            as_tuple=False
+        ).flatten()
+        if not len(available_indices):
+            true_positives.append(0.0)
+            false_positives.append(1.0)
+            continue
+        ious = box_iou(
+            box.unsqueeze(0), gt_boxes[available_indices]
+        ).squeeze(0)
+        best_iou, local_index = ious.max(dim=0)
+        best_index = available_indices[local_index]
+        is_match = float(best_iou.item()) >= threshold
         true_positives.append(float(is_match))
         false_positives.append(float(not is_match))
         if is_match:
@@ -150,16 +157,15 @@ def selection_score(
     class_names: Sequence[str],
 ) -> float:
     """Return the task-aware score used to choose a best checkpoint."""
-    plate_ap = metrics.get("ap/license_plate", 0.0)
+    plate_ap = metrics.get("ap/license_plate_2line", 0.0)
     if task == "plate_only":
         return plate_ap
     vehicle_values = [
         metrics.get(f"ap/{name}", 0.0)
         for name in class_names
-        if name != "license_plate"
+        if name != "license_plate_2line"
     ]
     vehicle_map = (
         sum(vehicle_values) / len(vehicle_values) if vehicle_values else 0.0
     )
     return 0.5 * plate_ap + 0.5 * vehicle_map
-

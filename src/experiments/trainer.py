@@ -120,8 +120,6 @@ class TorchDetectionTrainer:
             self.model.detector.roi_heads.score_thresh = float(
                 config["evaluation"]["confidence_threshold"]
             )
-            self.model.detector.transform.min_size = (image_size,)
-            self.model.detector.transform.max_size = image_size
         else:
             self.model.processor.size = {"height": image_size, "width": image_size}
         parameters = (

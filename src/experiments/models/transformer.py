@@ -20,7 +20,7 @@ class Transformer(ObjectDetection):
         *,
         task: str = "plate_only",
         class_names: Sequence[str] | None = None,
-        plate_class_name: str = "license_plate",
+        plate_class_name: str = "license_plate_2line",
         model_name: str = "PekingU/rtdetr_v2_r50vd",
         pretrained: bool = True,
         learning_rate: float = 1e-5,

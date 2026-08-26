@@ -2,6 +2,9 @@
 
 Ngày review: 2026-08-26
 
+> Cập nhật sau khắc phục: các kết luận lịch sử ở phần 1–12 mô tả trạng thái
+> trước khi sửa. Trạng thái hiện hành được tổng hợp tại phần 13.
+
 ## Phạm vi
 
 Các notebook được kiểm tra:
@@ -939,3 +942,46 @@ Vì pull mới phụ thuộc thêm vào custom `DetectionTrainer` và cấu trú
 Thiết kế tổng thể của ba backend phù hợp với hai bài toán 6 nhãn và plate-only. Class mapping và phần lớn chuỗi biến đổi bbox đúng về mặt hình học. Tuy nhiên, trạng thái hiện tại chưa runnable do lỗi ghi label trong cả 6 notebook training.
 
 Sau khi sửa lỗi chặn chạy, các ưu tiên tiếp theo là ổn định dependency Kaggle, xác thực pretrained artifact, giảm rủi ro OOM và bổ sung inverse-letterbox cho CNN/RT-DETR. Chỉ sau các bước đó mới nên bắt đầu training dài hạn.
+
+## 13. Trạng thái sau đợt khắc phục notebook
+
+Các thay đổi đã được áp dụng đồng bộ cho sáu notebook training và notebook
+split:
+
+- sửa cú pháp ghi label và bảo đảm mỗi bbox nằm trên một dòng;
+- thêm `shutil` và regression test compile từng code cell;
+- dùng cùng implementation AP của Ultralytics cho AP50, AP75 và
+  mAP@[0.50:0.95] của cả ba backend;
+- báo cáo AP từng class, metric từng class, plate recall, vehicle macro AP,
+  latency và peak VRAM;
+- chọn checkpoint theo validation mAP50 và không dùng test để chọn model;
+- dùng `scale_x`/`scale_y` thực tế, lưu metadata letterbox và inverse prediction
+  CNN/RT-DETR về pixel ảnh nguồn;
+- pin `PyYAML==6.0.2`, `transformers==4.49.0` và
+  `ultralytics==8.4.115`, đồng thời in version runtime;
+- kiểm tra cấu trúc checkpoint Faster R-CNN, RT-DETR snapshot và YOLO detect;
+- lưu RNG state, early-stopping counter và kiểm tra contract khi resume
+  CNN/RT-DETR;
+- package RT-DETR bằng `save_pretrained()` cùng processor/config;
+- thêm `model_metadata.json` và `test_predictions.json` vào artifact;
+- split vẫn giữ similarity group nguyên vẹn nhưng nay tối ưu thêm object/image
+  histogram theo class và bắt buộc class đủ ít nhất ba group phải có mặt trong
+  cả train/val/test;
+- đồng bộ tên plate thành `license_plate_2line`, remap source `5 -> 0` cho
+  plate-only và cho phép task `vehicle_and_plate` trong config/source;
+- bổ sung preview bbox và thống kê kích thước plate sau resize.
+
+Kiểm tra tĩnh hiện tại:
+
+| Hạng mục | Trạng thái |
+| --- | --- |
+| JSON notebook | Đạt |
+| Compile toàn bộ code cell | 10/10 notebook hiện có đạt; 7/7 notebook pipeline đạt |
+| Regression tests notebook/config/staging | Đạt |
+| `git diff --check` | Đạt |
+| Chạy training end-to-end trên Kaggle GPU | Chưa thực hiện |
+| Xác nhận VRAM/thời gian với dataset và weights thật | Chưa thực hiện |
+
+Các path vẫn cố ý để `None`; người chạy phải điền Kaggle Input/Working paths và
+đính kèm đúng pretrained artifacts. Việc compile và kiểm tra tĩnh không thay thế
+cho một lần chạy end-to-end ngắn trên đúng Kaggle image trước khi train dài hạn.

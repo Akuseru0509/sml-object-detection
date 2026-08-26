@@ -25,7 +25,7 @@ class ObjectDetection(nn.Module, ABC):
         *,
         task: str,
         class_names: Sequence[str],
-        plate_class_name: str = "license_plate",
+        plate_class_name: str = "license_plate_2line",
         **config: Any,
     ) -> None:
         super().__init__()
@@ -236,6 +236,10 @@ class ObjectDetection(nn.Module, ABC):
             map_location=map_location or self.device,
             weights_only=True,
         )
-        state_dict = checkpoint.get("state_dict", checkpoint)
+        state_dict = checkpoint
+        for key in ("state_dict", "model_state", "model"):
+            if isinstance(checkpoint, Mapping) and key in checkpoint:
+                state_dict = checkpoint[key]
+                break
         self.load_state_dict(state_dict, strict=strict)
         return self

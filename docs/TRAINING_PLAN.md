@@ -37,7 +37,7 @@ There are 3,433 training images and 1,145 validation images. Labels are YOLO
 segmentation polygons with two source classes representing plate shapes. The
 runner stages them once under `artifacts/prepared_data`, converts each polygon
 to its enclosing axis-aligned box, clips boxes to image boundaries, and remaps
-both source classes to class `0: license_plate`. Images are hard-linked or
+source class `5` to class `0: license_plate_2line`. Images are hard-linked or
 symlinked when possible, so staging does not duplicate roughly 1 GB of data.
 
 ## Configuration source
@@ -84,12 +84,12 @@ runtime:
 tasks:
   vehicle_and_plate:
     data: data
-    class_names: [motorcycle, car, truck, bus, van, license_plate]
+    class_names: [motorcycle, car, truck, bus, van, license_plate_2line]
     available: false
     unavailable_reason: Vehicle-category boxes are not present.
   plate_only:
     data: data
-    class_names: [license_plate]
+    class_names: [license_plate_2line]
     available: true
     class_remap: {0: 0, 1: 0}
 ```
@@ -221,10 +221,10 @@ Use this deterministic checkpoint score:
 
 ```text
 plate_only:
-  selection_score = license_plate AP@[0.50:0.95]
+  selection_score = license_plate_2line AP@[0.50:0.95]
 
 vehicle_and_plate:
-  selection_score = 0.5 * license_plate AP@[0.50:0.95]
+  selection_score = 0.5 * license_plate_2line AP@[0.50:0.95]
                   + 0.5 * macro vehicle-class AP@[0.50:0.95]
 ```
 

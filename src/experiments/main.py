@@ -103,7 +103,11 @@ def _construct_torch_model(config: dict[str, Any]) -> CNN | Transformer:
         "learning_rate": float(config["training"]["learning_rate"]),
     }
     if config["model_key"] == "cnn":
-        return CNN(**common)
+        return CNN(
+            min_size=int(config["training"].get("min_size", 800)),
+            max_size=int(config["training"].get("max_size", 1333)),
+            **common,
+        )
     return Transformer(model_name=config["model"]["model_name"], **common)
 
 
@@ -165,6 +169,7 @@ def train_yolo(
         "epochs": int(training["epochs"]),
         "batch": int(training["batch_size"]),
         "imgsz": int(training["image_size"]),
+        "rect": bool(training.get("rect", False)),
         "workers": int(training["num_workers"]),
         "lr0": float(training["learning_rate"]),
         "weight_decay": float(training["weight_decay"]),

@@ -10,7 +10,7 @@ The project supports two inference tasks:
    classification.
 
 Both tasks are represented as ordinary multi-class object detection. The
-reserved class name `license_plate` identifies plate boxes; all other class
+reserved class name `license_plate_2line` identifies plate boxes; all other class
 names identify vehicle boxes, for example `car`, `motorcycle`, `bus`, and
 `truck`. Task 1 therefore requires bounding-box annotations for both vehicles
 and plates. Task 2 requires only plate boxes.

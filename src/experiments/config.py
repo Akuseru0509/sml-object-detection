@@ -22,6 +22,9 @@ SECTION_KEYS = {
         "epochs",
         "batch_size",
         "image_size",
+        "min_size",
+        "max_size",
+        "rect",
         "learning_rate",
         "momentum",
         "weight_decay",
@@ -143,10 +146,10 @@ def load_config(
         raise ValueError("Every configured class name must be a non-empty string")
     if len(set(class_names)) != len(class_names):
         raise ValueError("Configured class_names must be unique")
-    if "license_plate" not in class_names:
-        raise ValueError("Configured class_names must include license_plate")
-    if task == "plate_only" and class_names != ["license_plate"]:
-        raise ValueError("plate_only must contain only license_plate")
+    if "license_plate_2line" not in class_names:
+        raise ValueError("Configured class_names must include license_plate_2line")
+    if task == "plate_only" and class_names != ["license_plate_2line"]:
+        raise ValueError("plate_only must contain only license_plate_2line")
     available = task_config.get("available", True)
     if not isinstance(available, bool):
         raise TypeError("tasks.<task>.available must be true or false")
@@ -169,6 +172,16 @@ def load_config(
     resolved["data"] = task_config
 
     model = resolved["model"]
+    training = resolved["training"]
+    if model_key == "cnn":
+        min_size = int(training.get("min_size", 800))
+        max_size = int(training.get("max_size", 1333))
+        if min_size < 1 or max_size < min_size:
+            raise ValueError(
+                "CNN resize requires 1 <= training.min_size <= training.max_size"
+            )
+        training["min_size"] = min_size
+        training["max_size"] = max_size
     backend_required = {
         "cnn": set(),
         "transformer": {"model_name"},

@@ -72,15 +72,19 @@ def _axis_aligned_record(
     class_remap: dict[int, int] | None,
 ) -> str:
     fields = line.split()
-    if len(fields) < 5:
-        raise ValueError(f"{path}:{line_number}: expected at least 5 fields")
+    if len(fields) != 5:
+        raise ValueError(
+            f"{path}:{line_number}: expected class_id x1 y1 x2 y2"
+        )
     try:
         source_class = int(fields[0])
-        coordinates = [float(value) for value in fields[1:]]
+        x1, y1, x2, y2 = (float(value) for value in fields[1:])
     except ValueError as error:
         raise ValueError(f"{path}:{line_number}: non-numeric label") from error
-    if not all(math.isfinite(value) for value in coordinates):
+    if not all(math.isfinite(value) for value in (x1, y1, x2, y2)):
         raise ValueError(f"{path}:{line_number}: coordinates must be finite")
+    if not all(0.0 <= value <= 1.0 for value in (x1, y1, x2, y2)):
+        raise ValueError(f"{path}:{line_number}: coordinates must be normalized")
     if class_remap is None:
         target_class = source_class
     elif source_class in class_remap:
@@ -91,25 +95,8 @@ def _axis_aligned_record(
             "is not in class_remap"
         )
 
-    if len(fields) == 5:
-        x_center, y_center, width, height = coordinates
-        x_min = x_center - width / 2
-        x_max = x_center + width / 2
-        y_min = y_center - height / 2
-        y_max = y_center + height / 2
-    else:
-        if len(coordinates) < 6 or len(coordinates) % 2:
-            raise ValueError(
-                f"{path}:{line_number}: polygon must contain at least 3 points"
-            )
-        xs = coordinates[0::2]
-        ys = coordinates[1::2]
-        x_min, x_max = min(xs), max(xs)
-        y_min, y_max = min(ys), max(ys)
-    x_min = min(max(x_min, 0.0), 1.0)
-    x_max = min(max(x_max, 0.0), 1.0)
-    y_min = min(max(y_min, 0.0), 1.0)
-    y_max = min(max(y_max, 0.0), 1.0)
+    x_min, x_max = sorted((x1, x2))
+    y_min, y_max = sorted((y1, y2))
     width = x_max - x_min
     height = y_max - y_min
     x_center = (x_min + x_max) / 2
