@@ -1,0 +1,941 @@
+# Static review các notebook Object Detection trên Kaggle
+
+Ngày review: 2026-08-26
+
+## Phạm vi
+
+Các notebook được kiểm tra:
+
+1. `notebooks/kaggle_split_dataset.ipynb`
+2. `notebooks/kaggle_yolo_vehicle_and_plate.ipynb`
+3. `notebooks/kaggle_yolo_plate_only.ipynb`
+4. `notebooks/kaggle_cnn_vehicle_and_plate.ipynb`
+5. `notebooks/kaggle_cnn_plate_only.ipynb`
+6. `notebooks/kaggle_transformer_vehicle_and_plate.ipynb`
+7. `notebooks/kaggle_transformer_plate_only.ipynb`
+
+Hình thức kiểm tra: review tĩnh, không chạy training và không sử dụng dataset/checkpoint thật.
+
+## Kết luận tổng quát
+
+Chưa nên chạy 6 notebook training trên Kaggle.
+
+`kaggle_split_dataset.ipynb` hợp lệ về cú pháp, nhưng cả 6 notebook training đều hỏng ở bước tạo label:
+
+- 5 notebook có `SyntaxError`.
+- Notebook `kaggle_transformer_plate_only.ipynb` không lỗi cú pháp nhưng ghi sai định dạng label khi một ảnh có nhiều bbox.
+
+Mapping nhãn và cách cấu hình head của ba model nhìn chung đúng. Pretrained được thiết kế để upload lên Kaggle rồi truyền vào bằng đường dẫn local. Phép letterbox không làm biến dạng tỷ lệ ảnh và bbox được biến đổi tương ứng, nhưng còn sai số làm tròn nhỏ và chưa có bước chuyển prediction của CNN/RT-DETR trở lại hệ tọa độ ảnh gốc.
+
+## 1. Lỗi chặn chạy
+
+### 1.1. Năm notebook có lỗi cú pháp
+
+Các notebook sau có lỗi tại cell 5:
+
+- `kaggle_cnn_plate_only.ipynb`
+- `kaggle_cnn_vehicle_and_plate.ipynb`
+- `kaggle_transformer_vehicle_and_plate.ipynb`
+- `kaggle_yolo_plate_only.ipynb`
+- `kaggle_yolo_vehicle_and_plate.ipynb`
+
+Lỗi được phát hiện bằng cách compile tĩnh từng code cell:
+
+```text
+SyntaxError: unterminated string literal (detected at line 85)
+```
+
+Nguyên nhân là biểu thức `\n`.join bị lưu sai thành các dòng chứa string chưa đóng:
+
+```python
+(output_labels / f'{stem}.txt').write_text(
+    '
+'.join(records) + ('
+' if records else ''), encoding='utf-8'
+)
+```
+
+Đoạn đúng cần là:
+
+```python
+(output_labels / f'{stem}.txt').write_text(
+    '\n'.join(records) + ('\n' if records else ''),
+    encoding='utf-8',
+)
+```
+
+### 1.2. Transformer plate-only nối sai các bbox
+
+`kaggle_transformer_plate_only.ipynb` hiện dùng:
+
+```python
+(output_labels / f'{stem}.txt').write_text(
+    ''.join(records) + ('' if records else ''),
+    encoding='utf-8',
+)
+```
+
+Nếu ảnh có nhiều bbox, các record sẽ bị nối liền thành một dòng không hợp lệ. Notebook này cũng phải dùng:
+
+```python
+(output_labels / f'{stem}.txt').write_text(
+    '\n'.join(records) + ('\n' if records else ''),
+    encoding='utf-8',
+)
+```
+
+## 2. Hợp đồng dữ liệu và mapping nhãn
+
+### 2.1. Dữ liệu nguồn
+
+Notebook hiểu mỗi annotation nguồn có dạng:
+
+```text
+class_id xmin ymin xmax ymax
+```
+
+Các tọa độ được chuẩn hóa trong đoạn `[0, 1]`.
+
+Định dạng này không phải định dạng YOLO native `xc yc width height`. Notebook staging chủ động chuyển đổi trước khi truyền dữ liệu cho YOLO hoặc các dataset adapter khác.
+
+### 2.2. Bài toán 6 nhãn
+
+Mapping hiện tại:
+
+```text
+0 motorcycle
+1 car
+2 truck
+3 bus
+4 van
+5 license_plate_2line
+```
+
+Notebook giữ nguyên các ID `0..5`. Cấu hình này đúng nếu annotation nguồn tuân thủ mapping trên.
+
+### 2.3. Bài toán plate-only
+
+Notebook chỉ giữ source class `5` và remap thành class `0`:
+
+```python
+'source_classes': {5},
+'class_remap': {5: 0},
+```
+
+Cấu hình này đúng với yêu cầu chỉ phát hiện `license_plate_2line`.
+
+### 2.4. Mapping theo backend
+
+- YOLO dùng class ID zero-based: đúng.
+- RT-DETR dùng class ID zero-based và `num_labels` bằng 6 hoặc 1: đúng.
+- Faster R-CNN dành class `0` cho background. Notebook cộng `1` vào target label và tạo predictor có `len(class_names) + 1` output: đúng.
+
+## 3. Cách nhập pretrained hiện tại
+
+Pretrained không được tự tải theo model name. Người dùng phải upload checkpoint/model snapshot lên Kaggle dưới dạng Kaggle Dataset rồi điền `pretrained_path` trong cell 1.
+
+Các placeholder đường dẫn được resolve ngay trong cell 1. Vì vậy phải sửa tất cả giá trị `None` trước khi chạy toàn bộ notebook.
+
+### 3.1. YOLO
+
+Notebook yêu cầu đường dẫn trực tiếp tới file `.pt`, ví dụ:
+
+```python
+TRAINING_CONFIG['yolo']['pretrained_path'] = (
+    '/kaggle/input/object-detection-weights/yolo26n.pt'
+)
+```
+
+Sau đó model được tạo bằng:
+
+```python
+UltralyticsYOLO(str(source))
+```
+
+Cách này phù hợp với API Ultralytics. Tài liệu chính thức cũng sử dụng:
+
+```python
+model = YOLO('yolo26n.pt')
+```
+
+Tham khảo: <https://docs.ultralytics.com/modes/train>
+
+Rủi ro hiện tại:
+
+- Notebook không xác minh checkpoint thực sự là YOLO26n.
+- Một checkpoint YOLO khác có thể được nạp và notebook sẽ train kiến trúc chứa trong checkpoint đó.
+- Việc hỗ trợ YOLO26 phụ thuộc phiên bản Ultralytics.
+
+### 3.2. Faster R-CNN
+
+Notebook yêu cầu một file `.pth`, ví dụ state dict COCO chính thức:
+
+```python
+TRAINING_CONFIG['cnn']['pretrained_path'] = (
+    '/kaggle/input/object-detection-weights/'
+    'fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth'
+)
+```
+
+Luồng khởi tạo hiện tại:
+
+1. Tạo `fasterrcnn_resnet50_fpn_v2` với `weights=None`.
+2. Nạp toàn bộ state dict từ `pretrained_path`.
+3. Thay classification head COCO bằng head có 7 output cho bài toán 6 nhãn hoặc 2 output cho plate-only.
+
+Luồng trên đúng nếu checkpoint là state dict COCO của đúng kiến trúc `fasterrcnn_resnet50_fpn_v2`.
+
+Theo TorchVision, pretrained weights mặc định của model này là `FasterRCNN_ResNet50_FPN_V2_Weights.COCO_V1`:
+
+<https://docs.pytorch.org/vision/0.28/models/generated/torchvision.models.detection.fasterrcnn_resnet50_fpn_v2.html>
+
+Không nên đưa checkpoint đã fine-tune 6/1 nhãn vào `pretrained_path`, vì code nạp checkpoint trước khi thay COCO head. Head trong checkpoint fine-tuned có thể không khớp head COCO tại thời điểm `load_state_dict`.
+
+Resume training đã có đường riêng qua `last.pt` trong thư mục artifact.
+
+### 3.3. RT-DETRv2
+
+`pretrained_path` phải trỏ tới một thư mục model snapshot hoàn chỉnh, không phải chỉ một file `.safetensors`:
+
+```python
+TRAINING_CONFIG['transformer']['pretrained_path'] = (
+    '/kaggle/input/rtdetr-v2-r50vd/rtdetr_v2_r50vd'
+)
+```
+
+Thư mục tối thiểu cần có:
+
+```text
+config.json
+preprocessor_config.json
+model.safetensors
+```
+
+Model phù hợp với cấu hình dự án là:
+
+```text
+PekingU/rtdetr_v2_r50vd
+```
+
+Tham khảo model snapshot chính thức:
+
+<https://huggingface.co/PekingU/rtdetr_v2_r50vd>
+
+Notebook dùng:
+
+```python
+AutoImageProcessor.from_pretrained(
+    model_path,
+    local_files_only=True,
+)
+
+AutoModelForObjectDetection.from_pretrained(
+    model_path,
+    local_files_only=True,
+    ignore_mismatched_sizes=True,
+    **label_config,
+)
+```
+
+`ignore_mismatched_sizes=True` là hợp lý để thay classification head từ 80 lớp COCO sang 6 hoặc 1 lớp trong khi giữ pretrained weights của các phần còn lại.
+
+RT-DETR image processor nhận annotation kiểu COCO `xywh`, đúng với adapter trong notebook:
+
+<https://huggingface.co/docs/transformers/tasks/object_detection>
+
+Rủi ro hiện tại: notebook chỉ kiểm tra `model_path` là thư mục, chưa xác minh `model_type` thực sự là `rt_detr_v2` hoặc snapshot có đủ file cần thiết.
+
+## 4. Dependency trên Kaggle
+
+### 4.1. Các package được cài rõ ràng
+
+Sáu notebook training chạy:
+
+```python
+python -m pip install --quiet --upgrade \
+    'PyYAML>=6' \
+    'transformers>=4.47,<6' \
+    'ultralytics>=8.3'
+```
+
+Các notebook không cài rõ ràng:
+
+- `torch`
+- `torchvision`
+- `Pillow`
+
+Chúng đang dựa vào package có sẵn trong Kaggle runtime.
+
+`kaggle_split_dataset.ipynb` không có cell cài dependency, dù sử dụng `yaml` và `PIL`.
+
+### 4.2. Vấn đề với khoảng phiên bản
+
+Các khoảng phiên bản hiện tại quá rộng và không bảo đảm khả năng tái lập:
+
+- `transformers>=4.47,<6` có thể cài nhiều major/minor version khác nhau.
+- RT-DETRv2 được tài liệu hóa rõ ràng trong Transformers 4.49; lower bound 4.47 không an toàn.
+- `ultralytics>=8.3` không đảm bảo một bản 8.3 cũ hỗ trợ checkpoint YOLO26.
+- Code ghi đè trực tiếp `trainer.optimizer_step` nội bộ của Ultralytics nên đặc biệt nhạy với thay đổi phiên bản.
+
+Tài liệu RT-DETRv2 của Transformers 4.49:
+
+<https://huggingface.co/docs/transformers/v4.49.0/en/model_doc/rt_detr_v2>
+
+Nên pin phiên bản sau khi smoke test trên chính Kaggle image, ví dụ:
+
+```python
+subprocess.run(
+    [
+        sys.executable,
+        '-m',
+        'pip',
+        'install',
+        '--quiet',
+        'PyYAML==6.0.2',
+        'transformers==4.49.0',
+        'ultralytics==8.4.115',
+    ],
+    check=True,
+)
+```
+
+Đây là cấu hình đề xuất để kiểm thử, không phải bằng chứng rằng mọi Kaggle image đều tương thích tuyệt đối với đúng ba version trên.
+
+### 4.3. Torch và TorchVision
+
+Không nên tự ý nâng cấp `torch`/`torchvision` trong Kaggle nếu cặp có sẵn đã tương thích CUDA. Việc nâng cấp riêng một package có thể tạo binary mismatch.
+
+PyTorch phát hành các phiên bản `torch` và `torchvision` theo từng cặp tương ứng:
+
+<https://docs.pytorch.org/get-started/previous-versions/>
+
+Cell kiểm tra môi trường nên in ít nhất:
+
+```python
+import torch
+import torchvision
+import transformers
+import ultralytics
+
+print({
+    'torch': torch.__version__,
+    'torchvision': torchvision.__version__,
+    'transformers': transformers.__version__,
+    'ultralytics': ultralytics.__version__,
+    'cuda': torch.version.cuda,
+})
+```
+
+### 4.4. Kaggle Internet
+
+Nếu Kaggle Internet bị tắt, lệnh `pip install --upgrade` có thể thất bại vì pip vẫn cần truy cập package index.
+
+Hai biến:
+
+```python
+HF_HUB_OFFLINE=1
+TRANSFORMERS_OFFLINE=1
+```
+
+chỉ buộc Hugging Face sử dụng file local. Chúng không làm pip hoạt động offline.
+
+Có ba lựa chọn:
+
+1. Bật Internet cho bước cài package.
+2. Không chạy pip nếu Kaggle runtime đã có đúng phiên bản.
+3. Upload wheel files trong Kaggle Dataset và cài từ đường dẫn local.
+
+## 5. Resize và ảnh có nhiều kích thước
+
+### 5.1. Chuỗi chuyển đổi bbox
+
+Chuỗi chuyển đổi hiện tại:
+
+```text
+normalized source xyxy
+→ normalized YOLO xc,yc,width,height
+→ absolute pixel xyxy
+→ letterboxed absolute pixel xyxy
+```
+
+Các công thức chuyển `xyxy` sang YOLO và từ YOLO trở lại pixel `xyxy` là đúng.
+
+### 5.2. Letterbox
+
+CNN và RT-DETR sử dụng:
+
+```python
+scale = min(image_size / width, image_size / height)
+resized_width = round(width * scale)
+resized_height = round(height * scale)
+offset_x = (image_size - resized_width) // 2
+offset_y = (image_size - resized_height) // 2
+```
+
+Bbox được biến đổi bằng cùng scale và offset:
+
+```python
+boxes[:, [0, 2]] = boxes[:, [0, 2]] * scale + offset_x
+boxes[:, [1, 3]] = boxes[:, [1, 3]] * scale + offset_y
+```
+
+Kết quả:
+
+- Không kéo giãn tỷ lệ ảnh.
+- Không crop object.
+- Ảnh ngang, dọc và vuông đều được đưa vào canvas vuông.
+- Bbox được scale và dịch tương ứng với ảnh.
+
+YOLO dùng loader native của Ultralytics. Với `rect=False`, ảnh được resize về square `imgsz` theo cơ chế giữ tỷ lệ/letterbox. Tài liệu mô tả `imgsz` tại:
+
+<https://docs.ultralytics.com/modes/train>
+
+### 5.3. Sai số làm tròn
+
+Ảnh thực tế được resize tới:
+
+```python
+round(width * scale), round(height * scale)
+```
+
+nhưng bbox vẫn được nhân bằng `scale` lý tưởng. Tỷ lệ ảnh thực là:
+
+```python
+scale_x = resized_width / width
+scale_y = resized_height / height
+```
+
+`scale_x` và `scale_y` có thể lệch nhẹ so với `scale`. Sai số thường dưới một pixel, không đáng kể với vehicle box nhưng nên sửa đối với biển số rất nhỏ.
+
+Cách chính xác hơn:
+
+```python
+scale_x = resized_width / width
+scale_y = resized_height / height
+
+boxes[:, [0, 2]] = boxes[:, [0, 2]] * scale_x + offset_x
+boxes[:, [1, 3]] = boxes[:, [1, 3]] * scale_y + offset_y
+```
+
+### 5.4. Ảnh hưởng đến biển số nhỏ
+
+Resize không làm sai tọa độ bbox đáng kể, nhưng có thể làm mất thông tin hình ảnh.
+
+Các kích thước hiện tại:
+
+| Backend | Kích thước input |
+| --- | ---: |
+| YOLO | 1280 × 1280 |
+| Faster R-CNN | 1024 × 1024 |
+| RT-DETR | 640 × 640 |
+
+Ảnh rất rộng hoặc có độ phân giải cao khi thu về `640×640` có thể khiến biển số chỉ còn vài pixel. Bbox vẫn đúng về hình học, nhưng model khó học hoặc phát hiện object. Bilinear interpolation cũng có thể làm mờ chi tiết của biển số nhỏ.
+
+Cần thống kê kích thước plate sau resize, ví dụ số lượng bbox có:
+
+- chiều rộng dưới 4, 8, 16 pixel;
+- chiều cao dưới 4, 8, 16 pixel;
+- diện tích dưới 32 hoặc 64 pixel vuông.
+
+Nếu nhiều plate quá nhỏ ở 640, cần cân nhắc tăng `image_size`, dùng tiling/cropping có kiểm soát hoặc chọn model có feature map phù hợp hơn.
+
+### 5.5. Thiếu inverse-letterbox
+
+CNN và RT-DETR hiện lưu:
+
+```python
+'original_size': torch.tensor([self.image_size, self.image_size])
+```
+
+Tên `original_size` gây hiểu nhầm: đây là kích thước sau letterbox, không phải kích thước ảnh nguồn.
+
+Do đó prediction của CNN và RT-DETR nằm trong hệ tọa độ `1024×1024` hoặc `640×640`.
+
+- Khi tính metric nội bộ, prediction và target đều nằm trong hệ letterbox nên IoU vẫn nhất quán.
+- Khi inference/deploy, output chưa được chuyển về tọa độ ảnh nguồn.
+- YOLO native trả bbox trong tọa độ ảnh nguồn, nên output giữa ba backend hiện không cùng hệ tọa độ.
+
+Dataset cần giữ:
+
+```text
+original_height
+original_width
+scale_x
+scale_y
+offset_x
+offset_y
+```
+
+Phép đổi ngược:
+
+```python
+x_original = (x_letterbox - offset_x) / scale_x
+y_original = (y_letterbox - offset_y) / scale_y
+```
+
+Sau đó clamp bbox theo kích thước ảnh nguồn.
+
+## 6. Đánh giá riêng từng model
+
+### 6.1. YOLO26n
+
+Điểm đúng:
+
+- Dataset YAML và class ID zero-based đúng.
+- Input pretrained `.pt` phù hợp với Ultralytics.
+- Ultralytics tự thay detection head theo `names` trong dataset YAML.
+- Prediction khi evaluate được trả về hệ tọa độ ảnh nguồn.
+- Resume từ native `last.pt` đúng với luồng chính thức của Ultralytics.
+
+Rủi ro:
+
+- Phiên bản `ultralytics>=8.3` quá rộng và lower bound không bảo đảm YOLO26.
+- Monkey-patch `trainer.optimizer_step` là API nội bộ, dễ hỏng khi đổi phiên bản.
+- `cache='ram'` có thể dùng nhiều host RAM.
+- `imgsz=1280`, batch 24 hoặc fallback batch 12 có thể OOM trên T4/P100.
+- Notebook tắt toàn bộ augmentation, không sai về mặt chạy nhưng có thể giảm khả năng tổng quát hóa.
+
+### 6.2. Faster R-CNN ResNet-50 FPN v2
+
+Điểm đúng:
+
+- Kiến trúc phù hợp với object detection đa lớp.
+- FPN có lợi cho object nhỏ hơn backbone đơn scale.
+- Head có 7 output cho 6 nhãn và 2 output cho plate-only: đúng.
+- Label được cộng `1` để dành class `0` cho background: đúng.
+- Input tensor được chuẩn hóa về `[0, 1]`: đúng với TorchVision detection model.
+
+Rủi ro:
+
+- `pretrained_path` chỉ an toàn với state dict đúng kiến trúc/head COCO.
+- Không kiểm tra phiên bản TorchVision hoặc cấu trúc checkpoint trước khi load.
+- Input đã letterbox về `1024×1024`, sau đó còn đi qua `GeneralizedRCNNTransform`; kích thước hiện chia hết cho 32 nên thường không đổi thêm đáng kể.
+- Prediction chưa inverse-letterbox về ảnh nguồn.
+- Batch fallback 4 ở `1024×1024` vẫn có thể quá lớn trên một số GPU Kaggle.
+
+### 6.3. RT-DETRv2 R50
+
+Điểm đúng:
+
+- Dùng local Hugging Face snapshot, phù hợp với chế độ offline.
+- `ignore_mismatched_sizes=True` phù hợp cho việc thay classification head.
+- Annotation được chuyển sang COCO `x,y,width,height` trước khi đưa vào image processor.
+- `num_labels`, `id2label` và `label2id` phù hợp với hai task.
+
+Rủi ro:
+
+- `transformers>=4.47` không phải lower bound an toàn cho RT-DETRv2.
+- `pretrained_path` phải là cả thư mục snapshot nhưng notebook chưa kiểm tra đủ file.
+- Ảnh đã được letterbox trước khi image processor xử lý, tạo một pipeline khó theo dõi hơn cần thiết.
+- `original_size` thực tế là post-letterbox size.
+- Input `640×640` có nguy cơ làm plate nhỏ mất nhiều pixel nhất trong ba backend.
+
+## 7. Split dataset
+
+`kaggle_split_dataset.ipynb` hợp lệ về cú pháp và thực hiện:
+
+- kiểm tra image/label stem khớp nhau;
+- parse source normalized `xyxy`;
+- nhóm ảnh gần trùng bằng difference hash;
+- nhóm thêm theo crop của class 5;
+- giữ cả nhóm trong cùng một split để giảm leakage;
+- tạo split gần tỷ lệ 80/10/10;
+- copy file thật thay vì symlink vào Kaggle Output.
+
+Các điểm cần lưu ý:
+
+- Notebook không có cell cài `PyYAML`/`Pillow`.
+- Ngưỡng perceptual hash có thể nhóm nhầm các plate crop rất giống nhau; nên kiểm tra thủ công một số group lớn.
+- Không có kiểm tra rõ ràng rằng train, val và test đều không rỗng sau khi phân nhóm. Một duplicate group quá lớn có thể làm tỷ lệ split lệch mạnh.
+- Split theo group là hướng đúng để hạn chế leakage giữa các ảnh gần trùng.
+
+## 8. Metric và checkpoint
+
+CNN và RT-DETR chọn checkpoint bằng hàm AP@0.50 tự cài đặt với 101 recall points.
+
+YOLO chọn `best.pt` bằng fitness/metric native của Ultralytics. Vì vậy tiêu chí chọn best giữa ba backend chưa hoàn toàn tương đương.
+
+Các hạn chế:
+
+- Không tính AP@[0.50:0.95] chung cho cả ba backend.
+- Metric cuối chỉ trả precision, recall, F1, IoU trung bình và accuracy tại một confidence/IoU threshold.
+- Không trả per-class AP trong artifact cuối.
+- Với bài toán 6 nhãn, aggregate metric có thể che khuất chất lượng riêng của plate.
+
+Để so sánh công bằng nên dùng cùng một implementation COCO AP cho prediction đã chuyển về tọa độ ảnh nguồn của cả ba backend, đồng thời báo cáo:
+
+- mAP@[0.50:0.95];
+- AP50, AP75;
+- AP từng class;
+- plate AP và plate recall;
+- vehicle macro AP;
+- inference latency và peak VRAM.
+
+## 9. Rủi ro Kaggle runtime
+
+Các notebook được cấu hình theo RTX 6000 Ada 48 GiB, nhưng Kaggle thường có thể cấp GPU ít VRAM hơn.
+
+Nhánh fallback chỉ xét tổng VRAM `< 40 GiB`, sau đó đặt batch cố định. Cách này chưa chắc tránh OOM:
+
+- YOLO `1280`, batch 12 có thể quá lớn.
+- Faster R-CNN `1024`, batch 4 có thể quá lớn.
+- RT-DETR `640`, batch 4 vẫn cần kiểm chứng.
+
+Nên bắt đầu với batch nhỏ hoặc cơ chế auto batch, sau đó tăng dần. Với YOLO có thể cân nhắc `batch=-1` hoặc một tỷ lệ VRAM nếu phiên bản đã pin hỗ trợ.
+
+Notebook chỉ dùng `device=0`; nếu Kaggle cung cấp hai GPU, GPU thứ hai không được dùng.
+
+## 10. Thứ tự sửa trước khi chạy
+
+### Bắt buộc
+
+1. Sửa lỗi ghi label trong cả 6 notebook training.
+2. Pin phiên bản `transformers` và `ultralytics` đã kiểm thử.
+3. In và kiểm tra phiên bản `torch`, `torchvision`, CUDA, Transformers và Ultralytics.
+4. Upload đúng pretrained artifact và điền toàn bộ path placeholder.
+5. Kiểm tra đầy đủ file trong RT-DETR snapshot.
+6. Thêm inverse-letterbox cho prediction CNN/RT-DETR nếu output cần dùng trên ảnh nguồn.
+
+### Nên làm
+
+7. Dùng `scale_x` và `scale_y` thực tế sau rounding để transform bbox.
+8. Giảm batch ban đầu cho Kaggle GPU.
+9. Không dùng `cache='ram'` mặc định nếu chưa biết dung lượng ảnh sau decode.
+10. Pin hoặc loại bỏ monkey-patch Ultralytics nội bộ.
+11. Thêm visualization kiểm tra ảnh và bbox sau staging/letterbox.
+12. Dùng chung COCO AP implementation cho cả ba backend.
+13. Thống kê kích thước plate sau resize ở 640, 1024 và 1280.
+
+## 11. Checklist trước khi bấm Run All
+
+- [ ] Cell staging của cả 6 notebook compile thành công.
+- [ ] Mỗi bbox trong output label nằm trên một dòng riêng.
+- [ ] `DATA_ROOT`, `SPLIT_DATA_ROOT`, `PREPARED_ROOT`, `ARTIFACT_ROOT` và `OUTPUT_ROOT` đã được điền.
+- [ ] YOLO path trỏ tới file `.pt` thật.
+- [ ] CNN path trỏ tới state dict của Faster R-CNN ResNet-50 FPN v2.
+- [ ] RT-DETR path trỏ tới thư mục có `config.json`, `preprocessor_config.json` và weights.
+- [ ] Kaggle Internet bật cho pip hoặc dependency đã có sẵn/offline wheels đã attach.
+- [ ] `torch` và `torchvision` là một cặp tương thích.
+- [ ] Transformers hỗ trợ `rt_detr_v2`.
+- [ ] Ultralytics hỗ trợ checkpoint YOLO26.
+- [ ] Một batch sample đã được visualize cùng bbox sau resize.
+- [ ] Không có bbox zero-area hoặc nằm ngoài ảnh.
+- [ ] Batch size phù hợp VRAM thực tế.
+- [ ] Prediction CNN/RT-DETR được đổi về tọa độ ảnh gốc khi export/inference.
+
+## 12. Tái kiểm tra sau pull `a2d292a`
+
+Repo được tái kiểm tra sau khi fast-forward từ commit `1d44cfc` lên `a2d292a` (`feat: update notebooks`). Pull này chỉ sửa 6 notebook training; notebook split, source code trong `src/`, config và tài liệu không đổi.
+
+### 12.1. Những cải thiện đã có trong pull mới
+
+- Validation và test được evaluate riêng thay vì chỉ trả test metrics.
+- `map50` được thêm vào kết quả evaluate chung.
+- YOLO có custom `DetectionTrainer` để chọn `best.pt` và early stopping theo validation mAP50.
+- YOLO lưu marker `checkpoint_selection_metric.txt` để không resume một run từng dùng checkpoint metric khác.
+- Summary YOLO có thêm `best_epoch`, `best_score` và tên checkpoint-selection metric.
+- Artifact metrics chứa cả `validation_metrics` và `test_metrics`.
+
+Cách truyền một custom `DetectionTrainer` vào `model.train(trainer=...)` phù hợp với API Ultralytics hiện hành:
+
+<https://docs.ultralytics.com/guides/custom-trainer>
+
+Tuy nhiên, các thay đổi trên chưa làm notebook sẵn sàng chạy vì những lỗi chặn chạy và vấn đề tính đúng bên dưới vẫn còn.
+
+### 12.2. Lỗi chặn chạy cũ vẫn chưa được sửa
+
+Compile tĩnh từng code cell sau pull vẫn cho thấy 5 notebook có:
+
+```text
+SyntaxError: unterminated string literal (detected at line 85)
+```
+
+Các notebook vẫn lỗi:
+
+- `kaggle_cnn_plate_only.ipynb`
+- `kaggle_cnn_vehicle_and_plate.ipynb`
+- `kaggle_transformer_vehicle_and_plate.ipynb`
+- `kaggle_yolo_plate_only.ipynb`
+- `kaggle_yolo_vehicle_and_plate.ipynb`
+
+`kaggle_transformer_plate_only.ipynb` vẫn dùng `''.join(records)`, nên nhiều bbox trong một ảnh sẽ bị nối thành một dòng label không hợp lệ.
+
+Sửa bắt buộc cho cả 6 notebook:
+
+```python
+(output_labels / f'{stem}.txt').write_text(
+    '\n'.join(records) + ('\n' if records else ''),
+    encoding='utf-8',
+)
+```
+
+### 12.3. Thiếu `import shutil`
+
+Kiểm tra Pyflakes trên source notebook xác nhận cả 6 notebook training sử dụng tên `shutil` nhưng không import.
+
+Các vị trí sử dụng:
+
+```python
+shutil.copy2(native_best, canonical_best)
+shutil.make_archive(...)
+```
+
+Ảnh hưởng:
+
+- Hai notebook YOLO chắc chắn nhận `NameError` sau khi training hoàn thành, tại bước copy native `best.pt` sang canonical `best.pt`.
+- CNN/RT-DETR nhận `NameError` nếu `CREATE_ARTIFACT_ZIP=True` và chạy bước tạo archive tổng.
+- Đây là lỗi đặc biệt tốn kém vì với YOLO nó chỉ xuất hiện sau một training run dài.
+
+Cần thêm ở đầu phần imports:
+
+```python
+import shutil
+```
+
+### 12.4. Hàm mAP50 của CNN/RT-DETR match ground truth sai
+
+Hàm `detection_map50` hiện thực hiện:
+
+```python
+ious = box_iou(box, gt_boxes)
+best_iou, best_index = ious.max(0)
+correct = bool(best_iou >= 0.5) and not bool(
+    matched[image_index][best_index]
+)
+```
+
+Code chọn ground truth có IoU cao nhất trước rồi mới kiểm tra ground truth đó đã match hay chưa.
+
+Phản ví dụ:
+
+```text
+IoU với GT đã match:    0.90
+IoU với GT chưa match:  0.80
+```
+
+Prediction này phải được match với GT chưa dùng có IoU 0.80, nhưng code hiện tại trả false positive vì GT có IoU 0.90 đã được dùng.
+
+Hậu quả:
+
+- AP50 có thể bị đánh giá thấp trên ảnh có các object gần/chồng nhau.
+- CNN/RT-DETR có thể chọn sai best checkpoint.
+- YOLO dùng native mAP50 còn CNN/RT-DETR dùng implementation có lỗi, nên ba backend mới chỉ thống nhất tên metric, chưa thống nhất cách tính metric.
+
+Cách sửa nguyên tắc:
+
+```python
+available = ~matched[image_index]
+available_indices = available.nonzero(as_tuple=False).flatten()
+
+if not len(available_indices):
+    # false positive
+else:
+    available_ious = box_iou(box, gt_boxes[available_indices])
+    best_iou, local_index = available_ious.max(0)
+    best_index = available_indices[local_index]
+```
+
+Sau đó chỉ đánh dấu TP khi `best_iou >= 0.5`.
+
+### 12.5. Split chưa stratify theo 6 lớp
+
+`kaggle_split_dataset.ipynb` nhóm ảnh gần trùng để chống leakage, nhưng hàm `assignment_cost` chỉ tối ưu tổng số ảnh theo tỷ lệ 80/10/10:
+
+```python
+projected[candidate] += len(group)
+```
+
+Nó không cân bằng:
+
+- số object mỗi class;
+- số ảnh có từng class;
+- số plate;
+- phân bố các vehicle class hiếm như bus, van và truck.
+
+Hậu quả có thể xảy ra:
+
+- Một class có annotation trong toàn dataset nhưng không xuất hiện trong validation hoặc test.
+- Macro mAP phụ thuộc mạnh vào một split ngẫu nhiên.
+- Checkpoint selection không đo được các lớp thiếu trong validation.
+- So sánh giữa ba model không phản ánh đủ bài toán 6 lớp.
+
+Notebook staging có in class inventory sau split nhưng không abort khi class bị thiếu.
+
+Nên mở rộng assignment cost để xét cả size và class histogram của từng group, sau đó validate rằng mọi class đủ dữ liệu đều có mặt trong train/val/test. Nếu một class quá hiếm để có mặt ở cả ba split, cần báo rõ thay vì im lặng tiếp tục.
+
+### 12.6. Resize vẫn chưa inverse về tọa độ ảnh nguồn
+
+Pull mới không thay đổi pipeline resize.
+
+Kết quả kiểm tra công thức với 200.000 kích thước ảnh ngẫu nhiên cho mỗi target size 640, 1024 và 1280:
+
+- Với kích thước ảnh thực tế từ 64 đến 8000 pixel, sai lệch lớn nhất giữa scale lý tưởng và kích thước ảnh sau `round()` xấp xỉ 0.5 pixel.
+- Letterbox vẫn đúng về nguyên tắc: giữ aspect ratio, không crop và transform bbox bằng cùng scale/offset.
+
+Tuy nhiên vẫn còn hai vấn đề:
+
+1. Bbox dùng `scale` lý tưởng trong khi ảnh dùng `round(width * scale)` và `round(height * scale)`. Nên dùng `scale_x = resized_width / width` và `scale_y = resized_height / height`.
+2. `original_size` của CNN/RT-DETR vẫn bị gán thành `[image_size, image_size]`, tức post-letterbox size, không phải ảnh nguồn.
+
+Prediction CNN/RT-DETR vì vậy vẫn nằm trong hệ tọa độ 1024×1024 hoặc 640×640. Chưa có inverse-letterbox để trả bbox về ảnh nguồn. Metric nội bộ vẫn nhất quán vì prediction và target cùng hệ letterbox, nhưng inference output không cùng hệ tọa độ với YOLO.
+
+### 12.7. Artifact RT-DETR chưa tự chứa
+
+ZIP artifact hiện chỉ chứa:
+
+```text
+best.pt
+evaluation_metrics.json
+```
+
+Nó không chứa:
+
+- Hugging Face `config.json`;
+- `preprocessor_config.json`;
+- processor metadata;
+- inverse-letterbox metadata;
+- inference entry point.
+
+Checkpoint RT-DETR trong notebook chỉ chứa `model.state_dict()` cùng training config, không chứa đầy đủ Hugging Face architecture/processor configuration.
+
+Vì vậy RT-DETR artifact không thể được dùng offline độc lập nếu không còn pretrained snapshot gốc. Cần package model bằng `save_pretrained()` cho cả detector và image processor, hoặc lưu đủ config để tái tạo model chính xác.
+
+### 12.8. Checkpoint notebook CNN/RT-DETR không tương thích trực tiếp với `src`
+
+Notebook lưu state bằng key:
+
+```python
+'model': model.state_dict()
+```
+
+Trong khi `src/experiments/models/model.py` tìm:
+
+```python
+checkpoint.get('state_dict', checkpoint)
+```
+
+Nếu đưa trực tiếp `best.pt` từ notebook vào `ObjectDetection.load()`, loader sẽ coi toàn bộ checkpoint payload là state dict và `load_state_dict()` sẽ thất bại do các key như `model_key`, `task`, `optimizer`, `scheduler`, `scaler`.
+
+Cần thống nhất một checkpoint contract hoặc bổ sung loader nhận cả:
+
+```text
+model
+model_state
+state_dict
+```
+
+### 12.9. Tên plate và data contract giữa notebook, config và `src` không thống nhất
+
+Notebook dùng:
+
+```text
+license_plate_2line
+source class 5 -> output class 0 cho plate-only
+```
+
+Config và `src` hiện dùng:
+
+```text
+license_plate
+source classes 0,1 -> output class 0
+```
+
+Ngoài ra config vẫn đánh dấu `vehicle_and_plate.available: false`, trái với 6 notebook đang chuẩn bị train bài toán 6 nhãn.
+
+`ObjectDetection` trong `src` mặc định yêu cầu `plate_class_name='license_plate'`. Nếu truyền trực tiếp class names của notebook (`license_plate_2line`) mà không override `plate_class_name`, constructor sẽ báo lỗi.
+
+Không nên dùng lẫn notebook artifact, config hiện tại và runner trong `src` cho đến khi hợp đồng class name/class ID được thống nhất.
+
+### 12.10. Notebook vehicle-and-plate chưa tạo output end-to-end
+
+Ba notebook `vehicle_and_plate` chỉ huấn luyện detector đa lớp và đánh giá object-level detection. Chúng chưa:
+
+- chọn plate tốt nhất;
+- liên kết plate với vehicle chứa nó;
+- trả `vehicle_type`;
+- báo end-to-end success rate của task 1.
+
+Logic association có trong `src/experiments/models/model.py`, nhưng artifact notebook hiện chưa tương thích trực tiếp với loader `src` như phần trên.
+
+Training detector đa lớp vẫn hợp lệ, nhưng notebook chưa hoàn thành output contract end-to-end mô tả trong `docs/MODEL_SELECTION.md`.
+
+### 12.11. Resume CNN/RT-DETR chưa tái lập và chưa validate đầy đủ
+
+Checkpoint notebook có lưu model, optimizer, scheduler và scaler nhưng không lưu/khôi phục:
+
+- Python random state;
+- PyTorch CPU RNG state;
+- CUDA RNG states;
+- DataLoader generator state;
+- `patience_count` của early stopping.
+
+Sau resume:
+
+- augmentation/sampling sequence có thể khác;
+- early stopping bắt đầu đếm lại từ 0;
+- không thể xem run resumed là tái lập chính xác run liên tục.
+
+Notebook cũng chưa xác minh `model_key`, task, class mapping và config hiện tại trước khi load resume checkpoint. Strict state loading bắt được một số mismatch về shape nhưng không bắt được mọi thay đổi ngữ nghĩa, ví dụ đổi tên class trong khi số class giữ nguyên.
+
+Phần `src/experiments/checkpointing.py` đã có thiết kế tốt hơn cho RNG và kiểm tra task/class, nhưng notebook không sử dụng implementation đó.
+
+### 12.12. Dependency Kaggle vẫn chưa ổn định
+
+Pull mới không thay đổi cell cài đặt:
+
+```text
+PyYAML>=6
+transformers>=4.47,<6
+ultralytics>=8.3
+```
+
+Các vấn đề cũ còn nguyên:
+
+- Không pin exact version.
+- Transformers lower bound chưa an toàn cho RT-DETRv2.
+- Ultralytics lower bound chưa bảo đảm YOLO26 và custom-trainer behavior hiện tại.
+- Không in version `torchvision`, `transformers` hoặc `ultralytics`.
+- Không kiểm tra compatibility của `torch`/`torchvision`.
+- `pip install --upgrade` cần Internet.
+- Cả 6 notebook cài thư viện của cả ba backend dù mỗi notebook chỉ chạy một backend.
+
+Vì pull mới phụ thuộc thêm vào custom `DetectionTrainer` và cấu trúc `train_metrics` trong YOLO checkpoint, pin Ultralytics trở nên quan trọng hơn trước.
+
+### 12.13. Các rủi ro runtime khác vẫn còn
+
+- YOLO dùng `cache='ram'`, có thể đầy host RAM sau khi decode dataset ảnh lớn.
+- Batch fallback vẫn có thể OOM trên T4/P100, đặc biệt YOLO 1280 batch 12 và Faster R-CNN 1024 batch 4.
+- Notebook chỉ sử dụng `device=0`; không sử dụng GPU thứ hai nếu Kaggle cấp multi-GPU.
+- Test set được evaluate tự động sau mỗi training run. Nếu dùng kết quả test để điều chỉnh model/hyperparameter, test leakage sẽ xảy ra.
+- `cudnn.benchmark=True` trong khi notebook không bật deterministic algorithms.
+- Tất cả notebook hiện có `execution_count=None` và không có saved outputs, nên repo chưa chứa bằng chứng rằng notebook đã chạy end-to-end thành công.
+- Repo không có automated tests cho notebook/data conversion/checkpoint contract.
+
+### 12.14. Trạng thái sau tái kiểm tra
+
+| Hạng mục | Trạng thái sau pull |
+| --- | --- |
+| Tách validation/test metrics | Đã giải quyết |
+| Ghi thêm mAP50 | Đã giải quyết |
+| YOLO chọn best theo mAP50 | Đã cải thiện |
+| Ngăn resume YOLO khác checkpoint metric | Đã giải quyết |
+| Syntax cell staging | Chưa giải quyết |
+| Ghi label nhiều bbox | Chưa giải quyết |
+| Thiếu `shutil` | Chưa giải quyết |
+| AP matching CNN/RT-DETR | Chưa giải quyết |
+| Stratified split cho 6 lớp | Chưa giải quyết |
+| Pin dependency Kaggle | Chưa giải quyết |
+| Validate pretrained artifact | Chưa giải quyết |
+| Inverse-letterbox | Chưa giải quyết |
+| RT-DETR artifact tự chứa | Chưa giải quyết |
+| Checkpoint notebook tương thích `src` | Chưa giải quyết |
+| Thống nhất `license_plate`/`license_plate_2line` | Chưa giải quyết |
+| Vehicle–plate association trong notebook | Chưa giải quyết |
+| Resume reproducibility | Chưa giải quyết |
+| Automated tests/saved execution evidence | Chưa giải quyết |
+
+## Kết luận cuối
+
+Thiết kế tổng thể của ba backend phù hợp với hai bài toán 6 nhãn và plate-only. Class mapping và phần lớn chuỗi biến đổi bbox đúng về mặt hình học. Tuy nhiên, trạng thái hiện tại chưa runnable do lỗi ghi label trong cả 6 notebook training.
+
+Sau khi sửa lỗi chặn chạy, các ưu tiên tiếp theo là ổn định dependency Kaggle, xác thực pretrained artifact, giảm rủi ro OOM và bổ sung inverse-letterbox cho CNN/RT-DETR. Chỉ sau các bước đó mới nên bắt đầu training dài hạn.
