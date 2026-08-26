@@ -150,7 +150,9 @@ class TorchDetectionTrainer:
         self.amp_enabled = amp_enabled
         self.scaler = _build_scaler(amp_enabled)
 
-    def _loaders(self) -> tuple[DataLoader[Any], DataLoader[Any]]:
+    def _loaders(
+        self,
+    ) -> tuple[DataLoader[Any], DataLoader[Any], torch.Generator]:
         data_root = Path(self.config["data"]["data"])
         train_dataset = DetectionDataset(
             data_root / "train",
@@ -181,7 +183,7 @@ class TorchDetectionTrainer:
             **common,
         )
         val_loader = DataLoader(val_dataset, shuffle=False, **common)
-        return train_loader, val_loader
+        return train_loader, val_loader, generator
 
     def _loss(self, batch: Any) -> Tensor:
         if self.config["model_key"] == "cnn":
@@ -300,27 +302,33 @@ class TorchDetectionTrainer:
         write_resolved_config(
             self.config, self.run_dir / "config.resolved.yaml"
         )
-        train_loader, val_loader = self._loaders()
+        train_loader, val_loader, train_generator = self._loaders()
         last_path = self.run_dir / "last.pt"
         best_path = self.run_dir / "best.pt"
         start_epoch = 0
         best_epoch = -1
         best_score = float("-inf")
+        epochs_without_improvement = 0
         if resume:
             if not last_path.is_file():
                 raise FileNotFoundError(f"Cannot resume; missing {last_path}")
-            start_epoch, best_epoch, best_score = load_resume_checkpoint(
+            (
+                start_epoch,
+                best_epoch,
+                best_score,
+                epochs_without_improvement,
+            ) = load_resume_checkpoint(
                 last_path,
                 model=self.model,
                 optimizer=self.optimizer,
                 scheduler=self.scheduler,
                 scaler=self.scaler,
+                dataloader_generator=train_generator,
                 config=self.config,
                 device=self.device,
             )
 
         patience = int(self.training["early_stopping_patience"])
-        epochs_without_improvement = 0
         started = time.perf_counter()
         history_path = self.run_dir / "history.jsonl"
         for epoch in range(start_epoch, int(self.training["epochs"])):
@@ -342,9 +350,11 @@ class TorchDetectionTrainer:
                 optimizer=self.optimizer,
                 scheduler=self.scheduler,
                 scaler=self.scaler,
+                dataloader_generator=train_generator,
                 epoch=epoch,
                 best_epoch=best_epoch,
                 best_score=best_score,
+                epochs_without_improvement=epochs_without_improvement,
                 metrics=metrics,
                 config=self.config,
             )

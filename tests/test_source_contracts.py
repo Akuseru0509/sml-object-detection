@@ -31,9 +31,14 @@ _axis_aligned_record = _staging_module._axis_aligned_record
 
 if torch is not None:
     class DummyDetector(ObjectDetection):
-        def __init__(self) -> None:
+        def __init__(
+            self,
+            task: str = "plate_only",
+            class_names: list[str] | None = None,
+        ) -> None:
             super().__init__(
-                task="plate_only", class_names=["license_plate_2line"]
+                task=task,
+                class_names=class_names or ["license_plate_2line"],
             )
             self.layer = nn.Linear(2, 2)
 
@@ -51,6 +56,15 @@ if torch is not None:
 
 
 class SourceContractTests(unittest.TestCase):
+    def test_runtime_dependency_contract_is_reproducible(self) -> None:
+        requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+        for requirement in (
+            "PyYAML==6.0.2",
+            "transformers==4.49.0",
+            "ultralytics==8.4.115",
+        ):
+            self.assertIn(requirement, requirements)
+
     def test_all_model_task_configs_share_the_class_contract(self) -> None:
         for model_key in ("cnn", "transformer", "yolo"):
             config_path = ROOT / "config" / f"{model_key}.yaml"
@@ -105,6 +119,32 @@ class SourceContractTests(unittest.TestCase):
             source.state_dict().values(), loaded.state_dict().values(), strict=True
         ):
             self.assertTrue(torch.equal(expected, actual))
+
+    def test_vehicle_task_returns_all_plate_associations(self) -> None:
+        if torch is None:
+            self.skipTest("torch is not installed in the local test interpreter")
+        detector = DummyDetector(
+            task="vehicle_and_plate",
+            class_names=["car", "truck", "license_plate_2line"],
+        )
+        result = detector.format_predictions(
+            boxes=[torch.tensor([
+                [0, 0, 100, 100], [110, 0, 220, 100],
+                [20, 60, 50, 80], [140, 60, 180, 82],
+            ], dtype=torch.float32)],
+            labels=[torch.tensor([0, 1, 2, 2])],
+            scores=[torch.tensor([0.90, 0.85, 0.95, 0.80])],
+            label_offset=0,
+            plate_confidence=0.25,
+            vehicle_confidence=0.25,
+        )[0]
+        self.assertIsNotNone(result)
+        assert result is not None
+        self.assertEqual(len(result["associations"]), 2)
+        self.assertEqual(
+            [item["vehicle_type"] for item in result["associations"]],
+            ["car", "truck"],
+        )
 
 
 if __name__ == "__main__":

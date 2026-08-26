@@ -2,8 +2,13 @@
 
 Ngày review: 2026-08-26
 
-> Cập nhật sau khắc phục: các kết luận lịch sử ở phần 1–12 mô tả trạng thái
-> trước khi sửa. Trạng thái hiện hành được tổng hợp tại phần 13.
+> Các kết luận ở phần 1–12 là lịch sử trước khi sửa. Phần 13–14 ghi lại các
+> đợt tái kiểm tra trước đây. Trạng thái hiện hành và hướng dẫn chạy 50 epochs
+> nằm tại **phần 15**.
+
+> **Kết luận hiện hành:** sáu notebook training đã đạt kiểm tra tĩnh để chạy
+> một lượt baseline tối đa 50 epochs. Người chạy chỉ cần điền các path `None`
+> trong cell cấu hình và attach đúng pretrained artifact trước khi bấm Run All.
 
 ## Phạm vi
 
@@ -1212,3 +1217,125 @@ Thứ tự an toàn:
 4. Chạy 1 epoch/subset cho từng backend với `CREATE_ARTIFACT_ZIP=True`.
 5. Load lại artifact, inference vài ảnh nhiều aspect ratio và vẽ bbox lên ảnh gốc.
 6. Chỉ sau khi các bước trên đạt mới chạy full dataset/50 epoch.
+
+## 15. Trạng thái readiness cho lượt training 50 epochs
+
+Phần này thay thế các kết luận vận hành cũ ở phần 1–14. Mỗi notebook thực hiện
+preflight bắt buộc, sau đó chạy smoke test cô lập trước khi khởi tạo training dài.
+Smoke test được bật mặc định bằng `RUN_SMOKE_TEST=True` và có thể tắt thủ công sau
+khi một môi trường Kaggle cụ thể đã được xác nhận ổn định.
+
+### 15.1. Cấu hình input cuối cùng
+
+| Backend | Cấu hình đầu vào |
+| --- | --- |
+| YOLO26n | `imgsz=640`, `rect=False`: tensor letterbox cố định `640x640` |
+| RT-DETRv2 | image processor `height=640`, `width=640` |
+| Faster R-CNN | ảnh gốc; transform nội bộ giữ tỷ lệ với `min_size=800`, `max_size=1333` |
+
+Faster R-CNN không còn letterbox ảnh thành `1024x1024` trước model, do đó không
+còn resize hai lần. YOLO và RT-DETR giữ cấu hình 640 phù hợp với pretrained
+recipe đang sử dụng.
+
+### 15.2. Các thay đổi để chạy dài an toàn hơn
+
+- Cả sáu notebook khóa `epochs=50`; preflight dừng ngay nếu cấu hình bị đổi khác.
+- Cả sáu notebook chạy smoke test trước training chính. CNN/RT-DETR thực hiện một
+  batch forward–backward có AMP, grad clip và một batch inference; YOLO chạy một
+  epoch trên `SMOKE_TEST_FRACTION=0.05`. Artifact smoke nằm dưới `smoke_tests/`,
+  tách biệt khỏi checkpoint chính; notebook dừng ngay nếu loss/gradient/output hoặc
+  checkpoint smoke không hợp lệ. Seed được reset sau smoke để không đổi trạng thái
+  khởi tạo của lượt training chính.
+- Preflight kiểm tra cấu trúc train/val/test, image-label stem, cú pháp và miền
+  tọa độ label, class coverage, split isolation và tối thiểu 5 GiB disk trống.
+- Notebook split chấp nhận ảnh không có bbox biển số và label rỗng như negative
+  sample hợp lệ. Dòng annotation có diện tích bằng 0 được loại riêng, thống kê trong
+  `split_manifest.json`, còn label đầu ra được ghi lại ở dạng source XYXY đã làm sạch.
+- `plate_size_stats.json` được tạo trước training. Notebook cảnh báo nếu hơn 25%
+  plate của một split có chiều cao dưới 8 pixel sau resize; cảnh báo không tự ý
+  đổi input size hoặc chặn baseline đã được cấu hình.
+- Dependency chỉ được cài khi version hiện có không đúng. Khi Kaggle Internet
+  tắt, có thể đặt `LOCAL_WHEEL_DIR` tới thư mục wheel đã upload; nếu không có
+  Internet lẫn wheel, notebook dừng với thông báo rõ ràng trước training.
+- Version được khóa ở `PyYAML==6.0.2`, `transformers==4.49.0` và
+  `ultralytics==8.4.115`. `requirements.txt` đã được đồng bộ với notebook.
+- Resume CNN/RT-DETR so sánh cả training config đã lưu. Resume YOLO có
+  `run_contract.json`; notebook từ chối resume nếu model, task, class hoặc
+  hyperparameter thay đổi.
+- Notebook và runner trong `src/` lưu/khôi phục early-stopping counter, Python,
+  Torch, CUDA RNG và DataLoader generator state. Với augmentation đang tắt,
+  resume giữ được thứ tự batch của epoch tiếp theo.
+- Output giữ các field của detection chính để tương thích ngược và thêm
+  `associations`, chứa mọi plate vượt confidence threshold cùng vehicle nhỏ nhất
+  chứa tâm plate. Không có vehicle hình học hợp lệ thì association trả
+  `vehicle_type=None`, không ghép fallback sang vehicle khác.
+- Split candidate được chấm bằng size, object histogram và class-image histogram.
+  Sai lệch thực tế so với 80/10/10 được ghi vào `split_manifest.json`; nếu group
+  bất khả phân làm sai lệch quá 5 điểm phần trăm, notebook in cảnh báo cụ thể.
+- `EVALUATE_TEST_AFTER_TRAINING=False` là mặc định để test không bị xem trong lúc
+  tuning. Chỉ bật `True` một lần sau khi khóa baseline/hyperparameter; checkpoint
+  luôn chỉ được chọn bằng validation mAP50.
+
+### 15.3. Preflight và điều kiện Run All
+
+Trước khi bấm Run All, chỉ sửa cell cấu hình đầu tiên:
+
+```python
+SPLIT_DATA_ROOT = "/kaggle/input/..."       # output của notebook split
+ARTIFACT_ROOT = "/kaggle/working/artifacts"
+PREPARED_ROOT = "/kaggle/working/prepared"
+OUTPUT_ROOT = "/kaggle/working/output"
+TRAINING_CONFIG[SELECTED_MODEL]["pretrained_path"] = "/kaggle/input/..."
+```
+
+Nếu Internet tắt và runtime chưa có đúng dependency:
+
+```python
+LOCAL_WHEEL_DIR = "/kaggle/input/object-detection-wheels"
+```
+
+Không tái sử dụng `ARTIFACT_ROOT` từ một cấu hình cũ khác. Contract resume sẽ cố
+ý dừng để tránh tiếp tục nhầm optimizer, learning rate, image size hoặc model.
+
+### 15.4. Kết quả kiểm tra tĩnh hiện hành
+
+| Hạng mục | Trạng thái |
+| --- | --- |
+| Notebook JSON hợp lệ | Đạt |
+| Compile từng code cell | Đạt |
+| Cấu hình 50 epochs trong 6 notebook | Đạt |
+| Smoke test trước training dài | Đạt ở code path — bật mặc định, artifact cô lập |
+| YOLO/RT-DETR 640 và Faster R-CNN 800/1333 | Đạt |
+| Validation-only checkpoint selection | Đạt |
+| Resume contract | Đạt |
+| DataLoader generator state khi resume | Đạt |
+| Multi vehicle–plate association | Đạt ở output contract |
+| Test isolation mặc định | Đạt — test evaluation mặc định tắt |
+| Dependency online/offline-wheel path | Đạt ở mức code contract |
+| Dataset/pretrained/GPU thật trên Kaggle | Không thể xác nhận bằng static review |
+| VRAM thực tế của từng batch | Được giảm theo VRAM runtime nhưng vẫn phụ thuộc dữ liệu |
+
+### 15.5. Kết luận vận hành
+
+Sau khi điền các path bắt buộc và attach đúng pretrained artifact, có thể bấm
+Run All: preflight và smoke test phải đạt trước khi lượt baseline tối đa 50 epochs
+được bắt đầu. Early stopping vẫn có thể kết thúc
+sớm hơn 50 nếu validation mAP50 không cải thiện trong số epoch patience đã cấu
+hình; đây là hành vi chủ động, không phải lỗi.
+
+Không có static review nào có thể bảo đảm tuyệt đối CUDA kernel, nội dung file
+weights hay VRAM trên một Kaggle session chưa chạy. Các rủi ro này giờ được kiểm
+tra sớm nhất có thể trước epoch đầu tiên và checkpoint được ghi mỗi epoch để có
+thể resume an toàn.
+
+### 15.6. Đánh giá lại bảng vấn đề phần 14
+
+| Hạng mục | Trạng thái hiện hành | Ghi chú |
+| --- | --- | --- |
+| Split chỉ cân bằng số ảnh | `PARTIALLY SOLVED` | Đã tối ưu size + hai histogram và báo deviation; không thể bảo đảm tỷ lệ tuyệt đối khi similarity group không được phép tách. |
+| Không có output vehicle type/multi-association | `SOLVED` ở output contract | Có primary fields và danh sách `associations` cho mọi plate hợp lệ. |
+| Resume không lưu patience/RNG/DataLoader state | `SOLVED` cho pipeline hiện tại | Đã lưu counter, global RNG, CUDA RNG, full config và DataLoader generator state. |
+| Automated regression tests | `PARTIALLY SOLVED` | Có 10 test; test model thật phụ thuộc môi trường có PyTorch, còn CUDA/Kaggle vẫn cần runtime thật. |
+| Chạy end-to-end trên Kaggle | `UNRESOLVED` về bằng chứng runtime | Đã có smoke test tự động cho dataset, weights, forward/backward, inference và checkpoint; vẫn cần một lần Run All trên Kaggle GPU thật để xác nhận kết quả. |
+| Kaggle pip khi Internet tắt | `SOLVED` ở code path | Bỏ qua pip nếu version đúng hoặc cài từ `LOCAL_WHEEL_DIR`. |
+| Test-set leakage trong tuning | `SOLVED` theo mặc định | `EVALUATE_TEST_AFTER_TRAINING=False`; người dùng phải chủ động bật cho lần đánh giá cuối. |

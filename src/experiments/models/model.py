@@ -137,7 +137,7 @@ class ObjectDetection(nn.Module, ABC):
             if not 0.0 <= threshold <= 1.0:
                 raise ValueError(f"{threshold_name} must be between 0 and 1")
 
-        plate_index = self.class_names.index(self.plate_class_name)
+        plate_class_index = self.class_names.index(self.plate_class_name)
         predictions: list[dict[str, Any] | None] = []
 
         for image_boxes, image_labels, image_scores in zip(
@@ -147,7 +147,7 @@ class ObjectDetection(nn.Module, ABC):
             valid = (class_indices >= 0) & (class_indices < len(self.class_names))
             plate_mask = (
                 valid
-                & (class_indices == plate_index)
+                & (class_indices == plate_class_index)
                 & (image_scores >= plate_confidence)
             )
             plate_candidates = torch.where(plate_mask)[0]
@@ -155,61 +155,75 @@ class ObjectDetection(nn.Module, ABC):
                 predictions.append(None)
                 continue
 
-            plate_choice = plate_candidates[
-                image_scores[plate_candidates].argmax()
+            plate_candidates = plate_candidates[
+                image_scores[plate_candidates].argsort(descending=True)
             ]
-            plate_box = image_boxes[plate_choice]
-            plate_score = image_scores[plate_choice]
-            prediction: dict[str, Any] = {
-                "license_plate_box": plate_box.detach().cpu().tolist(),
-                "license_plate_confidence": float(
-                    plate_score.detach().cpu().item()
-                ),
-            }
+            vehicle_mask = (
+                valid
+                & (class_indices != plate_class_index)
+                & (image_scores >= vehicle_confidence)
+            )
+            vehicle_candidates = torch.where(vehicle_mask)[0]
+            associations: list[dict[str, Any]] = []
 
-            if self.task == VEHICLE_AND_PLATE:
-                vehicle_mask = (
-                    valid
-                    & (class_indices != plate_index)
-                    & (image_scores >= vehicle_confidence)
-                )
-                vehicle_candidates = torch.where(vehicle_mask)[0]
-                vehicle_choice: Tensor | None = None
+            for plate_choice in plate_candidates:
+                plate_box = image_boxes[plate_choice]
+                association: dict[str, Any] = {
+                    "license_plate_box": plate_box.detach().cpu().tolist(),
+                    "license_plate_confidence": float(
+                        image_scores[plate_choice].detach().cpu().item()
+                    ),
+                }
 
-                if vehicle_candidates.numel() > 0:
-                    center_x = (plate_box[0] + plate_box[2]) / 2
-                    center_y = (plate_box[1] + plate_box[3]) / 2
-                    candidate_boxes = image_boxes[vehicle_candidates]
-                    enclosing = (
-                        (candidate_boxes[:, 0] <= center_x)
-                        & (candidate_boxes[:, 1] <= center_y)
-                        & (candidate_boxes[:, 2] >= center_x)
-                        & (candidate_boxes[:, 3] >= center_y)
-                    )
-                    enclosing_candidates = vehicle_candidates[enclosing]
-
-                    if enclosing_candidates.numel() > 0:
-                        enclosing_boxes = image_boxes[enclosing_candidates]
-                        areas = (
-                            (enclosing_boxes[:, 2] - enclosing_boxes[:, 0])
-                            * (enclosing_boxes[:, 3] - enclosing_boxes[:, 1])
+                if self.task == VEHICLE_AND_PLATE:
+                    vehicle_choice: Tensor | None = None
+                    if vehicle_candidates.numel() > 0:
+                        center_x = (plate_box[0] + plate_box[2]) / 2
+                        center_y = (plate_box[1] + plate_box[3]) / 2
+                        candidate_boxes = image_boxes[vehicle_candidates]
+                        enclosing = (
+                            (candidate_boxes[:, 0] <= center_x)
+                            & (candidate_boxes[:, 1] <= center_y)
+                            & (candidate_boxes[:, 2] >= center_x)
+                            & (candidate_boxes[:, 3] >= center_y)
                         )
-                        vehicle_choice = enclosing_candidates[areas.argmin()]
+                        enclosing_candidates = vehicle_candidates[enclosing]
+                        if enclosing_candidates.numel() > 0:
+                            enclosing_boxes = image_boxes[enclosing_candidates]
+                            areas = (
+                                (enclosing_boxes[:, 2] - enclosing_boxes[:, 0])
+                                * (enclosing_boxes[:, 3] - enclosing_boxes[:, 1])
+                            )
+                            vehicle_choice = enclosing_candidates[areas.argmin()]
+
+                    if vehicle_choice is None:
+                        association.update(
+                            vehicle_type=None,
+                            vehicle_confidence=None,
+                            vehicle_box=None,
+                        )
                     else:
-                        vehicle_choice = vehicle_candidates[
-                            image_scores[vehicle_candidates].argmax()
-                        ]
+                        vehicle_index = int(class_indices[vehicle_choice].item())
+                        association.update(
+                            vehicle_type=self.class_names[vehicle_index],
+                            vehicle_confidence=float(
+                                image_scores[vehicle_choice]
+                                .detach()
+                                .cpu()
+                                .item()
+                            ),
+                            vehicle_box=image_boxes[vehicle_choice]
+                            .detach()
+                            .cpu()
+                            .tolist(),
+                        )
+                associations.append(association)
 
-                if vehicle_choice is None:
-                    prediction["vehicle_type"] = None
-                    prediction["vehicle_confidence"] = None
-                else:
-                    vehicle_index = int(class_indices[vehicle_choice].item())
-                    prediction["vehicle_type"] = self.class_names[vehicle_index]
-                    prediction["vehicle_confidence"] = float(
-                        image_scores[vehicle_choice].detach().cpu().item()
-                    )
-
+            prediction = dict(associations[0])
+            if self.task == VEHICLE_AND_PLATE:
+                prediction["associations"] = associations
+            else:
+                prediction["license_plates"] = associations
             predictions.append(prediction)
 
         return predictions
