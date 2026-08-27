@@ -72,7 +72,7 @@ class NotebookContractTests(unittest.TestCase):
             "EVALUATE_TEST_AFTER_TRAINING",
             "EVALUATE_TEST_AFTER_TRAINING = False",
             "RUN_SMOKE_TEST = True",
-            "SMOKE_TEST_ONLY = True",
+            "SMOKE_TEST_ONLY = False",
             "SMOKE_TEST_BATCH_SIZE = 2",
             "def run_torch_smoke_test",
             "def score_first_correct_matrix",
@@ -116,6 +116,11 @@ class NotebookContractTests(unittest.TestCase):
                     "def evaluate_yolo_model", 1
                 )[0]
                 self.assertIn("trainer=MAP50DetectionTrainer", training_source)
+                self.assertIn("YOLO_RESUME_CHECKPOINT = None", source)
+                self.assertIn("resume=str(resume_checkpoint) if is_resume else False", training_source)
+                self.assertIn("save_dir=str(native_dir)", training_source)
+                self.assertIn("def check_resume(self, overrides)", source)
+                self.assertIn("self.args.epochs = int(requested_epochs)", source)
 
     def test_notebook_score_first_matcher_handles_overlapping_targets(self) -> None:
         try:

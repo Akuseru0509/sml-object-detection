@@ -1668,13 +1668,13 @@ Ngày cập nhật: 2026-08-27.
 | NEW-8: test không chạy matcher notebook | `SOLVED` ở test contract | Regression test trích và thực thi trực tiếp `score_first_correct_matrix()` từ từng notebook trên case 2 prediction/2 ground truth chồng nhau. Test tự skip nếu interpreter không có NumPy/PyTorch/torchvision. |
 | NEW-2: smoke fraction có thể chọn 0 ảnh | `SOLVED` | Không còn truyền `fraction` cho Ultralytics. Notebook tạo dataset smoke riêng, luôn chọn ít nhất batch size hoặc toàn bộ split nếu nhỏ hơn. |
 | NEW-5: smoke lấy prefix không đại diện | `SOLVED` ở heuristic | Subset smoke chọn ảnh phủ từng class, aspect ratio nhỏ/lớn, ảnh nhiều bbox và phần còn lại bằng shuffle seed cố định. |
-| NEW-4: smoke pass rồi tự train 50 epochs | `SOLVED` về vận hành | `SMOKE_TEST_ONLY=True` mặc định. Sau smoke, notebook dừng trước training chính; đổi thành `False` sau khi duyệt summary/VRAM/plate statistics. |
+| NEW-4: smoke pass rồi tự train 50 epochs | `SOLVED` bằng chế độ cấu hình | Có `SMOKE_TEST_ONLY`; mặc định hiện là `False` để Run All tiếp tục training theo yêu cầu vận hành mới. Đặt `True` khi cần dừng sau smoke để duyệt thủ công. |
 | `num_workers=0` lỗi DataLoader options | `SOLVED` | `persistent_workers` và `prefetch_factor` chỉ được thêm khi `workers > 0`. |
 
 Các trạng thái trên là kết luận từ code và regression contract. CUDA, nội dung pretrained
 artifact, VRAM và resume YOLO vẫn cần một lần chạy Kaggle thật. Khi chuẩn bị chạy đủ 50
-epochs, giữ `RUN_SMOKE_TEST=True`, chạy một lần với `SMOKE_TEST_ONLY=True`, kiểm tra output,
-sau đó chỉ đổi `SMOKE_TEST_ONLY=False` và chạy lại.
+epochs, có thể giữ `RUN_SMOKE_TEST=True` và `SMOKE_TEST_ONLY=False` để smoke pass rồi tiếp tục
+training. Đặt `SMOKE_TEST_ONLY=True` nếu muốn tách bước duyệt thủ công.
 
 Kiểm tra local sau sửa bằng môi trường có NumPy/PyTorch/torchvision:
 
@@ -1688,3 +1688,22 @@ python -m unittest discover -s tests -p test_*.py -v
 python -m compileall -q src tests
   OK
 ```
+
+### 17.7. Sửa luồng continue/resume của YOLO
+
+Hai notebook YOLO dùng `SMOKE_TEST_ONLY=False` mặc định, vì vậy smoke pass sẽ đi tiếp vào
+training. Từ khóa Python `continue` chỉ còn chạy khi người dùng chủ động đặt
+`SMOKE_TEST_ONLY=True`; khi đó nó có nghĩa là bỏ qua training chính, không phải resume.
+
+Resume training dùng checkpoint cụ thể thay vì boolean chung:
+
+- ưu tiên `native/weights/last.pt` nếu `AUTO_RESUME=True` và file tồn tại;
+- nếu không có, có thể đặt `YOLO_RESUME_CHECKPOINT` tới một `last.pt` đã upload;
+- truyền `resume=str(resume_checkpoint)` và khóa `save_dir` về native run hiện tại;
+- từ chối `best.pt` inference-only hoặc checkpoint đã bị strip optimizer;
+- `MAP50DetectionTrainer.check_resume()` giữ `TRAINING_CONFIG['yolo']['epochs']` làm tổng
+  số epoch mục tiêu, khắc phục hành vi Ultralytics 8.4.115 khôi phục và ưu tiên giá trị
+  epoch cũ trong checkpoint.
+
+Ví dụ: checkpoint dừng sau epoch 12 và cấu hình `epochs=50` sẽ tiếp tục từ epoch 13 đến
+tổng cộng 50 epoch; nó không chạy thêm 50 epoch.
