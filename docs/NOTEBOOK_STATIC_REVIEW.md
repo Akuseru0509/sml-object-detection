@@ -1339,3 +1339,319 @@ thể resume an toàn.
 | Chạy end-to-end trên Kaggle | `UNRESOLVED` về bằng chứng runtime | Đã có smoke test tự động cho dataset, weights, forward/backward, inference và checkpoint; vẫn cần một lần Run All trên Kaggle GPU thật để xác nhận kết quả. |
 | Kaggle pip khi Internet tắt | `SOLVED` ở code path | Bỏ qua pip nếu version đúng hoặc cài từ `LOCAL_WHEEL_DIR`. |
 | Test-set leakage trong tuning | `SOLVED` theo mặc định | `EVALUATE_TEST_AFTER_TRAINING=False`; người dùng phải chủ động bật cho lần đánh giá cuối. |
+
+## 16. Tái kiểm tra khắt khe sau pull `45c7e05`
+
+Ngày tái kiểm tra: 2026-08-27.
+
+Phần này là trạng thái mới nhất và thay thế kết luận readiness ở phần 15. Phạm vi
+theo yêu cầu là 7 notebook: notebook split và 6 notebook training. Repo hiện có
+thêm `kaggle_dataset_eda.ipynb`; notebook EDA chỉ được xác nhận compile trong test
+chung, không được tính vào kết luận chi tiết bên dưới.
+
+### 16.1. Bằng chứng kiểm tra
+
+```text
+HEAD: 45c7e05 bugfix: fix bug lan 2
+Worktree trước review: sạch
+
+python tests/compile_notebooks.py
+  compiled_notebooks=8 failures=0
+
+python -m unittest discover -s tests -v
+  Ran 11 tests - OK
+
+python -m compileall -q src tests
+  OK
+
+nbformat.validate trên 7 notebook trong phạm vi
+  7/7 OK
+
+git diff --check f56d3de..HEAD
+  OK
+```
+
+Mọi code cell đều compile và không notebook nào lưu execution count/output.
+Pyflakes không tìm thấy lỗi trong notebook split. Sáu notebook training còn unused
+import/redefinition; bốn notebook CNN/RT-DETR còn cảnh báo undefined
+`MAP50DetectionTrainer` trong hàm YOLO không được gọi. Tên này được bảo vệ bằng
+kiểm tra `globals()` và không nằm trên code path của model được chọn, nên không phải
+lỗi chặn chạy của 6 notebook hiện tại.
+
+Các kiểm tra CPU bổ sung cho code được trích trực tiếp từ notebook:
+
+- letterbox/inverse-letterbox trên ảnh `1920x1080` có sai số round-trip lớn nhất
+  khoảng `1.9e-05` pixel;
+- association với 2 vehicle, 3 plate trả đúng `car`, `truck`, và `(None, None)`
+  cho plate không nằm trong vehicle;
+- case AP có 2 prediction và 2 ground truth chồng nhau chỉ đánh dấu
+  `tp_at_50=[True, False]`; đây là vấn đề metric được ghi ở NEW-1.
+
+### 16.2. Đối chiếu các vấn đề đã nêu
+
+| Vấn đề ở phần 14–15 | Trạng thái tại `45c7e05` | Kết luận khắt khe |
+| --- | --- | --- |
+| `requirements.txt` thiếu/mismatch dependency | `SOLVED` | Đã có đúng `PyYAML==6.0.2`, `transformers==4.49.0`, `ultralytics==8.4.115`. |
+| Kaggle Internet tắt | `SOLVED` ở code path | Có `LOCAL_WHEEL_DIR`, `--no-index`, `--find-links`; vẫn cần người dùng attach đủ wheel. |
+| Test tự động chạy sau training | `SOLVED` theo mặc định | `EVALUATE_TEST_AFTER_TRAINING=False`. |
+| Association chỉ trả một plate | `SOLVED` | Trả mọi plate vượt threshold trong `associations`/`license_plates`. |
+| Fallback sang vehicle không liên quan | `SOLVED` | Không có vehicle chứa tâm thì trả `vehicle_type=None`, `vehicle_box=None`. |
+| Resume chưa khóa config | `SOLVED` | CNN/RT-DETR so sánh full config; YOLO dùng `run_contract.json`. |
+| Resume thiếu patience/DataLoader RNG | `SOLVED` ở notebook | Đã lưu/khôi phục `patience_count` và `dataloader_rng_state`. |
+| Split chỉ tối ưu số ảnh | `PARTIALLY SOLVED` | Cost đã gồm object/class-image histogram nhưng vẫn là heuristic và có mismatch class hiếm ở NEW-3. |
+| AP match ground truth đã dùng | `PARTIALLY SOLVED` | Ba backend nay nhất quán với matcher Ultralytics, nhưng matcher vẫn có case undercount và không phải COCO score-first; xem NEW-1. |
+| Plate nhỏ ở input 640 | `PARTIALLY SOLVED` | Có thống kê/cảnh báo, chưa tự chặn hoặc chọn lại resolution. |
+| Automated tests | `PARTIALLY SOLVED` | 11 test đều pass nhưng nhiều test notebook vẫn chỉ tìm fragment source. |
+| Kaggle smoke/end-to-end thật | `UNRESOLVED` về bằng chứng | Có smoke code nhưng chưa chạy do không có dataset, weights và GPU thật. |
+
+### 16.3. Vấn đề mới phát hiện
+
+#### NEW-1. Matcher AP có thể undercount ground truth chồng nhau — mức cao
+
+`detection_average_precision()` tạo toàn bộ cặp IoU đạt threshold, sort theo IoU,
+sau đó unique prediction và unique ground truth. Với hai prediction cùng lớp và
+hai ground truth chồng nhau, cả hai prediction có thể ưu tiên cùng ground truth;
+ground truth thứ hai vẫn còn match hợp lệ nhưng bị bỏ.
+
+Case CPU đã chạy trực tiếp trên hàm notebook:
+
+```text
+GT0 = [0, 0, 10, 10]
+GT1 = [1, 0, 11, 10]
+P0  = [0, 0, 10, 10], confidence=0.9
+P1  = [0, 0, 10, 10], confidence=0.8
+
+Kết quả notebook tại IoU 0.50: [True, False]
+Score-first greedy có thể match P0->GT0 và P1->GT1: [True, True]
+```
+
+Code notebook khớp matcher native của Ultralytics 8.4.115, nên so sánh ba backend
+vẫn nhất quán. Tuy nhiên, không nên mô tả metric này là COCO AP tương đương tuyệt
+đối. Chính thảo luận Ultralytics cũng phân biệt IoU-first của Ultralytics và
+score-first của COCO. Nếu mục tiêu là COCO parity, cần dùng `pycocotools.COCOeval`
+hoặc matcher score-first chung cho cả ba backend.
+
+Tham khảo:
+
+- <https://github.com/ultralytics/ultralytics/blob/main/ultralytics/engine/validator.py>
+- <https://github.com/ultralytics/ultralytics/issues/14063>
+
+Trạng thái: `UNRESOLVED`.
+
+#### NEW-2. YOLO smoke test 5% có thể chọn 0 ảnh — mức trung bình
+
+Notebook split chỉ yêu cầu tối thiểu 10 sample. Với khoảng 8 ảnh train,
+`round(8 * 0.05) == 0`. Ultralytics 8.4.115 áp dụng fraction bằng:
+
+```python
+im_files = im_files[: round(len(im_files) * self.fraction)]
+```
+
+Vì vậy `SMOKE_TEST_FRACTION=0.05` có thể làm YOLO smoke test lỗi trên dataset nhỏ,
+dù preflight split đã pass. Cần tính fraction từ số ảnh train để giữ ít nhất
+`SMOKE_TEST_BATCH_SIZE` ảnh, hoặc tạo file-list smoke rõ ràng.
+
+Tham khảo exact-version source:
+<https://raw.githubusercontent.com/ultralytics/ultralytics/v8.4.115/ultralytics/data/base.py>
+
+Trạng thái: `UNRESOLVED`.
+
+#### NEW-3. Hợp đồng coverage class giữa split và training chưa thống nhất — mức trung bình
+
+Notebook split chỉ bắt buộc một class có mặt trong cả train/val/test khi class đó
+xuất hiện ở ít nhất 3 similarity group. Nếu class chỉ có ở 1–2 group, split vẫn
+thành công và đóng gói output. Sau đó cả 6 notebook training lại yêu cầu mọi class
+mong đợi có trong cả ba split và dừng bằng `missing_classes`.
+
+Đây là fail-fast hữu ích ở training, nhưng output của notebook split chưa bảo đảm
+hợp đồng mà notebook downstream yêu cầu. Split nên dừng và báo thiếu dữ liệu ngay,
+hoặc manifest phải đánh dấu dataset không đủ điều kiện cho task 6 nhãn.
+
+Trạng thái: `UNRESOLVED`.
+
+#### NEW-4. Smoke test không có chế độ dừng để người dùng duyệt — mức thấp đến trung bình
+
+`RUN_SMOKE_TEST=True` chạy smoke, rồi nếu pass notebook lập tức bắt đầu lượt train
+tối đa 50 epoch trong cùng cell. Không có `SMOKE_TEST_ONLY` hoặc checkpoint thủ công
+để người dùng xem `plate_size_stats.json`, VRAM và smoke summary trước khi tiêu tốn
+thời gian training dài. Cảnh báo plate nhỏ cũng chỉ `print`, không chặn training.
+
+Trạng thái: `UNRESOLVED` về vận hành; không phải lỗi thuật toán.
+
+#### NEW-5. YOLO smoke subset là prefix theo tên file, không đại diện phân bố — mức thấp
+
+Ultralytics lấy phần đầu danh sách file đã sort khi dùng `fraction`. Smoke test vẫn
+phát hiện được nhiều lỗi device/model, nhưng có thể không chạm class hiếm, ảnh cực
+dọc/ngang hoặc ảnh có nhiều bbox. Một file-list smoke được chọn theo class và aspect
+ratio sẽ có coverage tốt hơn.
+
+Trạng thái: `UNRESOLVED`.
+
+### 16.4. Vấn đề vẫn còn nhưng không phải regression mới
+
+- YOLO và RT-DETR vẫn dùng 640. Bbox không sai, nhưng chất lượng plate nhỏ chỉ có
+  thể kết luận sau khi xem `plate_size_stats.json` trên dataset thật.
+- Không có dataset/checkpoint/GPU thật trong workspace, nên chưa xác minh CUDA,
+  VRAM, local pretrained contents, symlink trên Kaggle Working và artifact reload.
+- Split similarity/hash là heuristic; group lớn có thể làm tỷ lệ 80/10/10 lệch.
+- Augmentation đang tắt hoàn toàn. Đây không chặn chạy nhưng có thể giảm khả năng
+  tổng quát hóa; cần quyết định bằng validation experiment, không thể kết luận tĩnh.
+- `make_loaders()` luôn đặt `persistent_workers=True` và `prefetch_factor=2`.
+  Cấu hình mặc định `num_workers=8` hợp lệ, nhưng nếu người dùng đổi workers về 0
+  để debug Kaggle thì DataLoader sẽ lỗi. Nên condition hai option này theo
+  `num_workers > 0`.
+
+### 16.5. Kết luận readiness mới
+
+Không phát hiện SyntaxError, undefined name trên code path được chọn, sai mapping
+6/1 nhãn hay sai round-trip bbox. Các bản sửa dependency, test isolation, resume
+và multi-association là hợp lệ về mặt tĩnh.
+
+Tuy nhiên, kết luận “có thể bấm Run All để train dài” ở phần 15 là quá mạnh. Trạng
+thái khắt khe hiện tại là: **có thể chạy smoke test trên Kaggle, chưa nên tự động
+chạy tiếp 50 epoch**. Nên xử lý NEW-1, NEW-2 và NEW-3 trước; tối thiểu bổ sung
+`SMOKE_TEST_ONLY=True`, chạy smoke, xem thống kê/VRAM, rồi mới chủ động bật training
+dài.
+
+## 17. Tái kiểm tra khắt khe theo chế độ không chạy smoke test
+
+Ngày tái kiểm tra: 2026-08-27.
+
+Phần này là kết luận mới nhất và thay thế kết luận vận hành ở mục 16.5. Phạm vi vẫn
+là 7 notebook: `kaggle_split_dataset.ipynb` và 6 notebook training. HEAD vẫn là
+`45c7e05`; do code notebook không đổi so với lần kiểm tra ở mục 16, không có vấn đề
+cũ nào được xác nhận là đã sửa thêm trong lần này.
+
+### 17.1. Bằng chứng kiểm tra lại
+
+```text
+HEAD: 45c7e05 bugfix: fix bug lan 2
+
+python tests/compile_notebooks.py
+  compiled_notebooks=8 failures=0
+
+python -m unittest discover -s tests -v
+  Ran 11 tests - OK
+
+python -m compileall -q src tests
+  OK
+
+nbformat.validate trên 7 notebook trong phạm vi
+  validated=7
+
+Đối chiếu cặp notebook vehicle/plate-only theo từng backend
+  Mọi code cell sau cell cấu hình giống nhau trong từng cặp
+
+Kiểm tra trực tiếp resize/inverse-resize trên ảnh 1920x1080
+  bbox_roundtrip_max_error_px = 3.0517578125e-05
+
+Kiểm tra trực tiếp matcher AP lấy từ notebook
+  notebook_tp_at_50 = [True, False]
+```
+
+Sáu notebook đều có đúng một cấu hình `epochs=50` và mặc định
+`EVALUATE_TEST_AFTER_TRAINING=False`. Không có notebook nào lưu output hoặc
+execution count.
+
+### 17.2. Trạng thái tổng hợp mới nhất
+
+| Mức | Vấn đề | Trạng thái | Áp dụng khi không chạy smoke |
+| --- | --- | --- | --- |
+| Cao | NEW-1: matcher AP trong notebook undercount ở case ground truth chồng nhau | `UNRESOLVED` | Có; ảnh hưởng validation và báo cáo cuối |
+| Cao | NEW-6: YOLO `best.pt` không được chọn theo metric notebook công bố | `UNRESOLVED` | Có; ảnh hưởng training chính |
+| Trung bình | NEW-3: contract coverage class giữa split và training không thống nhất | `UNRESOLVED` | Có; có thể làm training dừng sau khi split đã thành công |
+| Trung bình | NEW-8: test AP hiện tại kiểm tra code trong `src`, không kiểm tra metric đang nằm trong notebook | `UNRESOLVED` | Có; 11 test pass không chứng minh notebook đã hết NEW-1 |
+| Trung bình | NEW-2: YOLO smoke fraction 5% có thể chọn 0 ảnh | `UNRESOLVED` trong code | Không, nếu thực sự đặt `RUN_SMOKE_TEST=False` |
+| Thấp–trung bình | NEW-4: smoke pass xong tự động train dài | `UNRESOLVED` trong code | Không, nếu thực sự đặt `RUN_SMOKE_TEST=False` |
+| Thấp | NEW-5: YOLO smoke lấy prefix file, không đại diện phân bố | `UNRESOLVED` trong code | Không, nếu thực sự đặt `RUN_SMOKE_TEST=False` |
+| Thấp–trung bình | `num_workers=0` không tương thích với options DataLoader hiện tại | `UNRESOLVED` có điều kiện | Chỉ xảy ra nếu người dùng đổi workers về 0 |
+
+Các trạng thái vẫn giữ nguyên:
+
+- mapping 6 nhãn cho `vehicle_and_plate` và remap `{5: 0}` cho `plate_only`:
+  `SOLVED`;
+- dependency pin và đường cài offline wheel: `SOLVED` ở mức code path;
+- test-set isolation mặc định: `SOLVED`;
+- resume contract, patience và DataLoader RNG: `SOLVED` ở mức notebook;
+- trả nhiều plate và không gán fallback vehicle sai: `SOLVED`;
+- cân bằng split theo số ảnh/object/class-image: `PARTIALLY SOLVED`;
+- plate nhỏ ở input 640: `PARTIALLY SOLVED`, vì mới thống kê/cảnh báo;
+- chạy thật trên Kaggle GPU với dataset và pretrained artifact: `UNRESOLVED` về
+  bằng chứng runtime.
+
+### 17.3. NEW-6 — YOLO chọn checkpoint theo sai metric đã công bố — mức cao
+
+Hai notebook YOLO khai báo:
+
+```python
+CHECKPOINT_SELECTION_METRIC = 'validation_mAP50'
+```
+
+Code cũng định nghĩa `MAP50DetectionTrainer`, với `validate()` trả fitness bằng
+`metrics/mAP50(B)`. Tuy nhiên trainer này chỉ được truyền vào `run_yolo_smoke_test()`.
+Trong `train_yolo_model()`, lời gọi training chính không có đối số
+`trainer=MAP50DetectionTrainer`:
+
+```python
+result = model.detector.train(
+    data=str(dataset_yamls[task]),
+    epochs=config['epochs'],
+    ...
+)
+```
+
+Với Ultralytics 8.4.115, fitness mặc định của detection dùng trọng số
+`[0, 0, 0, 1]` cho `[precision, recall, mAP50, mAP50-95]`; do đó `best.pt` mặc định
+được chọn theo **mAP50-95**, không phải mAP50. Training chính sau đó copy chính file
+native `best.pt` này sang checkpoint chuẩn, trong khi metadata vẫn ghi
+`validation_mAP50`.
+
+Hệ quả:
+
+- checkpoint YOLO không được chọn cùng tiêu chí với CNN và RT-DETR;
+- so sánh ba backend không còn cùng checkpoint-selection contract;
+- artifact/metadata mô tả sai cách `best.pt` được chọn;
+- tắt smoke test không khắc phục lỗi, vì trainer mAP50 càng không được dùng ở luồng
+  training chính.
+
+Cách sửa: truyền `trainer=MAP50DetectionTrainer` vào đúng lời gọi
+`train_yolo_model()` và thêm regression test xác nhận lời gọi training chính dùng
+trainer này. Sau sửa cần kiểm tra resume trên một run YOLO thật.
+
+Nguồn exact-version:
+
+- <https://raw.githubusercontent.com/ultralytics/ultralytics/v8.4.115/ultralytics/utils/metrics.py>
+- <https://raw.githubusercontent.com/ultralytics/ultralytics/v8.4.115/ultralytics/engine/trainer.py>
+
+Trạng thái: `UNRESOLVED`.
+
+### 17.4. NEW-8 — unit test AP không bao phủ implementation trong notebook — mức trung bình
+
+Test `test_ap_matches_an_available_ground_truth` đã pass vì nó gọi
+`src.experiments.metrics._class_ap`. Sáu notebook training lại chứa một bản
+`detection_average_precision()` riêng và bản này vẫn trả `[True, False]` cho đúng
+case chồng lấn mà test trong `src` kỳ vọng recall bằng 1.0.
+
+Vì vậy kết quả `Ran 11 tests - OK` không phủ định NEW-1. Nên trích metric dùng chung
+từ một module duy nhất, hoặc thêm test thực thi trực tiếp hàm được lấy từ notebook.
+
+Trạng thái: `UNRESOLVED`.
+
+### 17.5. Kết luận về resize và readiness
+
+Resize không làm lệch bbox theo phép biến đổi hiện tại:
+
+- Faster R-CNN nhận ảnh/bbox theo cùng hệ tọa độ và resize nội bộ;
+- RT-DETR dùng letterbox, biến đổi bbox bằng `scale_x/scale_y` cùng offset, rồi đảo
+  phép biến đổi khi evaluation;
+- YOLO dùng bbox YOLO normalized và pipeline native;
+- round-trip trực tiếp trên ảnh khác tỷ lệ có sai số chỉ khoảng `3.1e-05` pixel.
+
+Điểm còn lại của input 640 là mất chi tiết đối với plate rất nhỏ, không phải sai tọa
+độ bbox.
+
+Với chế độ không chạy smoke, code có thể đi thẳng vào training sau preflight nhưng
+không còn phép thử forward/backward/inference ngắn để phát hiện sớm lỗi dataset,
+checkpoint, CUDA hoặc VRAM. **Chưa nên dùng kết quả để so sánh ba model** trước khi
+sửa NEW-6 và NEW-1. NEW-3 cũng cần được xử lý ở notebook split để output split luôn
+đáp ứng contract mà cả 6 notebook training yêu cầu.
