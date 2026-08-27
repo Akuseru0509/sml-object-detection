@@ -1655,3 +1655,36 @@ không còn phép thử forward/backward/inference ngắn để phát hiện s�
 checkpoint, CUDA hoặc VRAM. **Chưa nên dùng kết quả để so sánh ba model** trước khi
 sửa NEW-6 và NEW-1. NEW-3 cũng cần được xử lý ở notebook split để output split luôn
 đáp ứng contract mà cả 6 notebook training yêu cầu.
+
+### 17.6. Trạng thái sau khi xử lý các lỗi phần 17
+
+Ngày cập nhật: 2026-08-27.
+
+| Vấn đề | Trạng thái code hiện tại | Thay đổi |
+| --- | --- | --- |
+| NEW-1: matcher AP undercount ground truth chồng nhau | `SOLVED` ở implementation | Cả 6 notebook dùng score-first greedy matching: prediction được xét theo confidence giảm dần và chỉ match ground truth chưa dùng. |
+| NEW-6: YOLO chọn checkpoint sai metric | `SOLVED` ở code path | Cả smoke và training chính truyền `trainer=MAP50DetectionTrainer`; `best.pt` và early stopping dùng validation mAP50. |
+| NEW-3: split/training coverage contract không thống nhất | `SOLVED` bằng fail-fast | Notebook split yêu cầu mỗi class có ít nhất 3 similarity group độc lập trước khi chia và vẫn kiểm tra class xuất hiện trong cả ba split. |
+| NEW-8: test không chạy matcher notebook | `SOLVED` ở test contract | Regression test trích và thực thi trực tiếp `score_first_correct_matrix()` từ từng notebook trên case 2 prediction/2 ground truth chồng nhau. Test tự skip nếu interpreter không có NumPy/PyTorch/torchvision. |
+| NEW-2: smoke fraction có thể chọn 0 ảnh | `SOLVED` | Không còn truyền `fraction` cho Ultralytics. Notebook tạo dataset smoke riêng, luôn chọn ít nhất batch size hoặc toàn bộ split nếu nhỏ hơn. |
+| NEW-5: smoke lấy prefix không đại diện | `SOLVED` ở heuristic | Subset smoke chọn ảnh phủ từng class, aspect ratio nhỏ/lớn, ảnh nhiều bbox và phần còn lại bằng shuffle seed cố định. |
+| NEW-4: smoke pass rồi tự train 50 epochs | `SOLVED` về vận hành | `SMOKE_TEST_ONLY=True` mặc định. Sau smoke, notebook dừng trước training chính; đổi thành `False` sau khi duyệt summary/VRAM/plate statistics. |
+| `num_workers=0` lỗi DataLoader options | `SOLVED` | `persistent_workers` và `prefetch_factor` chỉ được thêm khi `workers > 0`. |
+
+Các trạng thái trên là kết luận từ code và regression contract. CUDA, nội dung pretrained
+artifact, VRAM và resume YOLO vẫn cần một lần chạy Kaggle thật. Khi chuẩn bị chạy đủ 50
+epochs, giữ `RUN_SMOKE_TEST=True`, chạy một lần với `SMOKE_TEST_ONLY=True`, kiểm tra output,
+sau đó chỉ đổi `SMOKE_TEST_ONLY=False` và chạy lại.
+
+Kiểm tra local sau sửa bằng môi trường có NumPy/PyTorch/torchvision:
+
+```text
+tests/compile_notebooks.py
+  compiled_notebooks=8 failures=0
+
+python -m unittest discover -s tests -p test_*.py -v
+  Ran 12 tests - OK (không skip)
+
+python -m compileall -q src tests
+  OK
+```

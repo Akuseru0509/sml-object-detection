@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import unittest
 from pathlib import Path
@@ -71,8 +72,11 @@ class NotebookContractTests(unittest.TestCase):
             "EVALUATE_TEST_AFTER_TRAINING",
             "EVALUATE_TEST_AFTER_TRAINING = False",
             "RUN_SMOKE_TEST = True",
+            "SMOKE_TEST_ONLY = True",
             "SMOKE_TEST_BATCH_SIZE = 2",
             "def run_torch_smoke_test",
+            "def score_first_correct_matrix",
+            "if workers > 0",
             "RUN_ROOT / 'smoke_tests'",
             "Smoke test passed",
             "CREATE_ARTIFACT_ZIP = True",
@@ -105,13 +109,67 @@ class NotebookContractTests(unittest.TestCase):
                 self.assertIn("'rect': False", source)
                 self.assertIn("run_contract.json", source)
                 self.assertIn("def run_yolo_smoke_test", source)
-                self.assertIn("fraction=SMOKE_TEST_FRACTION", source)
+                self.assertIn("def build_yolo_smoke_dataset", source)
+                self.assertIn("select_representative_smoke_images", source)
+                self.assertIn("data=str(smoke_yaml), trainer=smoke_trainer", source)
+                training_source = source.split("def train_yolo_model", 1)[1].split(
+                    "def evaluate_yolo_model", 1
+                )[0]
+                self.assertIn("trainer=MAP50DetectionTrainer", training_source)
+
+    def test_notebook_score_first_matcher_handles_overlapping_targets(self) -> None:
+        try:
+            import numpy as np
+            import torch
+            from torchvision.ops import box_iou
+        except (ImportError, RuntimeError) as error:
+            self.skipTest(f"PyTorch/torchvision is unavailable: {error}")
+        for path in TRAINING_NOTEBOOKS:
+            _, source = notebook_source(path)
+            tree = ast.parse(source)
+            function = next(
+                node for node in tree.body
+                if isinstance(node, ast.FunctionDef)
+                and node.name == "score_first_correct_matrix"
+            )
+            namespace = {
+                "np": np,
+                "torch": torch,
+                "pairwise_box_iou": box_iou,
+            }
+            exec(
+                compile(
+                    ast.Module(body=[function], type_ignores=[]),
+                    f"{path.name}:score_first_correct_matrix",
+                    "exec",
+                ),
+                namespace,
+            )
+            correct = namespace["score_first_correct_matrix"](
+                boxes=torch.tensor([
+                    [0.0, 0.0, 10.0, 10.0],
+                    [0.0, 0.0, 10.0, 10.0],
+                ]),
+                scores=torch.tensor([0.9, 0.8]),
+                labels=torch.tensor([0, 0]),
+                target_boxes=torch.tensor([
+                    [0.0, 0.0, 10.0, 10.0],
+                    [1.0, 0.0, 11.0, 10.0],
+                ]),
+                target_labels=torch.tensor([0, 0]),
+                thresholds=torch.tensor([0.5]),
+            )
+            with self.subTest(notebook=path.name):
+                self.assertEqual(correct[:, 0].tolist(), [True, True])
 
     def test_split_is_group_and_class_aware(self) -> None:
         _, source = notebook_source(NOTEBOOKS / "kaggle_split_dataset.ipynb")
         for fragment in (
             "class BKTree",
             "eligible_coverage_classes",
+            "required_coverage_classes = set(CLASS_NAMES)",
+            "insufficient_class_groups",
+            "Required at least 3 independent groups per",
             "total_objects",
             "total_class_images",
             "missing_coverage",
