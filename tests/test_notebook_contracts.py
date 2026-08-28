@@ -84,6 +84,13 @@ class NotebookContractTests(unittest.TestCase):
             "Download model artifact:",
             "display(FileLink",
             "Path('/kaggle/working').resolve()",
+            "OUTPUT_FOLDER_ZIP = OUTPUT_ROOT.parent",
+            "output_checkpoint = OUTPUT_ROOT / 'best.pt'",
+            "path.relative_to(OUTPUT_ROOT).as_posix()",
+            "compression=zipfile.ZIP_STORED",
+            "Kaggle output folder:",
+            "ZIP of output folder:",
+            "OUTPUT_ROOT must be inside /kaggle/working",
             "dataloader_rng_state",
             "'associations'",
             "'vehicle_box'",
@@ -194,6 +201,7 @@ class NotebookContractTests(unittest.TestCase):
             "compression=zipfile.ZIP_STORED",
             "display(FileLink",
             "ZIP files in /kaggle/working",
+            "PREPARED_ROOT must be inside /kaggle/working",
             "existing_output_files",
             "is_hidden_notebook_metadata",
             "contains existing output files",
@@ -212,6 +220,7 @@ class NotebookContractTests(unittest.TestCase):
             "class_distribution_by_split.png",
             "bbox_size_distribution.png",
             "dataset_eda_reports.zip",
+            "EDA_OUTPUT_ROOT must be inside /kaggle/working",
         ):
             self.assertIn(fragment, source)
 

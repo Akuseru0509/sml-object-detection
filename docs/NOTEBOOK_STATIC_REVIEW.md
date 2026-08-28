@@ -1707,3 +1707,18 @@ Resume training dùng checkpoint cụ thể thay vì boolean chung:
 
 Ví dụ: checkpoint dừng sau epoch 12 và cấu hình `epochs=50` sẽ tiếp tục từ epoch 13 đến
 tổng cộng 50 epoch; nó không chạy thêm 50 epoch.
+
+### 17.8. Contract output Kaggle
+
+Mọi thư mục output được yêu cầu nằm dưới `/kaggle/working` để Kaggle persist khi lưu
+version. Mỗi notebook giữ đồng thời thư mục kết quả và một ZIP nằm ngoài thư mục đó,
+do đó ZIP không tự chứa chính nó:
+
+- split: `PREPARED_ROOT/` và `/kaggle/working/license_plate_split.zip`;
+- EDA: `EDA_OUTPUT_ROOT/` và `/kaggle/working/dataset_eda_reports.zip`;
+- training: `OUTPUT_ROOT/` và `OUTPUT_ROOT.parent / (OUTPUT_ROOT.name + '.zip')`.
+
+Folder training chứa trực tiếp `best.pt`, `evaluation_metrics.json`,
+`model_metadata.json`, `summary.json`, test predictions nếu được bật, và `hf_model/` đối
+với RT-DETR. ZIP được tạo atomically từ đúng nội dung folder bằng đường dẫn tương đối và
+cell cuối hiển thị `FileLink` để tải.
