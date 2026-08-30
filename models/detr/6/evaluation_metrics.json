@@ -1,0 +1,145 @@
+{
+  "model": "transformer",
+  "task": "vehicle_and_plate",
+  "split": "validation",
+  "checkpoint_selection_metric": "validation_mAP50",
+  "validation_metrics": {
+    "iou": 0.8053818189158467,
+    "precision": 0.3656073656073656,
+    "f1": 0.4114304812834224,
+    "recall": 0.4703859380970577,
+    "accuracy": 0.25899431937723544,
+    "true_positives": 1231,
+    "false_positives": 2136,
+    "false_negatives": 1386,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.2773114588954656,
+    "map75": 0.16280958943230708,
+    "map50_95": 0.16960200798370031,
+    "per_class_ap": {
+      "motorcycle": {
+        "ap50": 0.25760571003129584,
+        "ap75": 0.12426954716907485,
+        "map50_95": 0.1384137321695251,
+        "targets": 942
+      },
+      "car": {
+        "ap50": 0.20475684434507363,
+        "ap75": 0.061535429461775606,
+        "map50_95": 0.09396539555003461,
+        "targets": 553
+      },
+      "truck": {
+        "ap50": 0.1723883295711537,
+        "ap75": 0.06828322231889523,
+        "map50_95": 0.07789628953390317,
+        "targets": 94
+      },
+      "bus": {
+        "ap50": 0.19727918469167618,
+        "ap75": 0.04459802450538162,
+        "map50_95": 0.09486974064016421,
+        "targets": 29
+      },
+      "van": {
+        "ap50": 0.11367013731859882,
+        "ap75": 0.048240456678843545,
+        "map50_95": 0.05684090952449974,
+        "targets": 71
+      },
+      "license_plate_2line": {
+        "ap50": 0.7181685474149955,
+        "ap75": 0.6299308564598718,
+        "map50_95": 0.5556259804840752,
+        "targets": 928
+      }
+    },
+    "per_class_metrics": {
+      "motorcycle": {
+        "iou": 0.7231270190059524,
+        "precision": 0.21483942414174972,
+        "f1": 0.2823871906841339,
+        "recall": 0.4118895966029724,
+        "accuracy": 0.16440677966101694,
+        "true_positives": 388,
+        "false_positives": 1418,
+        "false_negatives": 554,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "car": {
+        "iou": 0.7328230473128232,
+        "precision": 0.4602510460251046,
+        "f1": 0.2777777777777778,
+        "recall": 0.19891500904159132,
+        "accuracy": 0.16129032258064516,
+        "true_positives": 110,
+        "false_positives": 129,
+        "false_negatives": 443,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "truck": {
+        "iou": 0.7141601828967824,
+        "precision": 0.4594594594594595,
+        "f1": 0.2595419847328244,
+        "recall": 0.18085106382978725,
+        "accuracy": 0.14912280701754385,
+        "true_positives": 17,
+        "false_positives": 20,
+        "false_negatives": 77,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "bus": {
+        "iou": 0.697356790304184,
+        "precision": 0.2727272727272727,
+        "f1": 0.23529411764705882,
+        "recall": 0.20689655172413793,
+        "accuracy": 0.13333333333333333,
+        "true_positives": 6,
+        "false_positives": 16,
+        "false_negatives": 23,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "van": {
+        "iou": 0.7628955170512199,
+        "precision": 0.47058823529411764,
+        "f1": 0.18181818181818182,
+        "recall": 0.11267605633802817,
+        "accuracy": 0.1,
+        "true_positives": 8,
+        "false_positives": 9,
+        "false_negatives": 63,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "license_plate_2line": {
+        "iou": 0.8658307300843404,
+        "precision": 0.5634028892455859,
+        "f1": 0.6458141674333027,
+        "recall": 0.7564655172413793,
+        "accuracy": 0.47690217391304346,
+        "true_positives": 702,
+        "false_positives": 544,
+        "false_negatives": 226,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.7564655172413793,
+    "vehicle_macro_ap50": 0.18914004119155964,
+    "latency_ms_per_image": 3.8730106596635054,
+    "peak_vram_mib": 1865.28955078125
+  },
+  "test_metrics": {}
+}

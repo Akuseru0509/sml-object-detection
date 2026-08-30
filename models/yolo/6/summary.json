@@ -1,0 +1,195 @@
+{
+  "model": "yolo",
+  "task": "vehicle_and_plate",
+  "checkpoint": "/kaggle/working/artifacts/checkpoints/yolo/vehicle_and_plate/best.pt",
+  "checkpoint_selection_metric": "validation_mAP50",
+  "best_epoch": -1,
+  "best_score": 0.22638,
+  "metrics": {
+    "metrics/precision(B)": 0.3894659316449274,
+    "metrics/recall(B)": 0.22310876732571364,
+    "metrics/mAP50(B)": 0.22641406243571607,
+    "metrics/mAP50-95(B)": 0.13752715149446995,
+    "fitness": 0.13752715149446995
+  },
+  "elapsed_seconds": 426.9064950969996,
+  "smoke_test": {
+    "status": "passed",
+    "model": "yolo",
+    "task": "vehicle_and_plate",
+    "epochs": 1,
+    "selection": {
+      "train": {
+        "selected": 279,
+        "available": 5578,
+        "classes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "min_aspect_ratio": 1.0,
+        "max_aspect_ratio": 1.0
+      },
+      "val": {
+        "selected": 24,
+        "available": 476,
+        "classes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "min_aspect_ratio": 1.0,
+        "max_aspect_ratio": 1.0
+      }
+    },
+    "train_batch_size": 2,
+    "checkpoint": "/kaggle/working/artifacts/smoke_tests/yolo/vehicle_and_plate/native/weights/best.pt",
+    "elapsed_seconds": 149.88362325799972
+  },
+  "validation_metrics": {
+    "iou": 0.8800847501981826,
+    "precision": 0.8012422360248447,
+    "f1": 0.4823717948717949,
+    "recall": 0.3450515857852503,
+    "accuracy": 0.31784582893347413,
+    "true_positives": 903,
+    "false_positives": 224,
+    "false_negatives": 1714,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.2466815024976854,
+    "map75": 0.17020372669562456,
+    "map50_95": 0.1641828824569211,
+    "per_class_ap": {
+      "motorcycle": {
+        "ap50": 0.3650518078730064,
+        "ap75": 0.16546056337721946,
+        "map50_95": 0.1787485551046462,
+        "targets": 942
+      },
+      "car": {
+        "ap50": 0.1656895553220969,
+        "ap75": 0.07800558913057384,
+        "map50_95": 0.07653514102445118,
+        "targets": 553
+      },
+      "truck": {
+        "ap50": 0.10957195774616087,
+        "ap75": 0.02396422114220313,
+        "map50_95": 0.03866195842694664,
+        "targets": 94
+      },
+      "bus": {
+        "ap50": 0.00848802395209581,
+        "ap75": 0.0024043883980234756,
+        "map50_95": 0.0024051847146580397,
+        "targets": 29
+      },
+      "van": {
+        "ap50": 0.0803345487425521,
+        "ap75": 0.03855887230856708,
+        "map50_95": 0.039251103852719994,
+        "targets": 71
+      },
+      "license_plate_2line": {
+        "ap50": 0.7509531213502003,
+        "ap75": 0.7128287258171604,
+        "map50_95": 0.6494953516181046,
+        "targets": 928
+      }
+    },
+    "per_class_metrics": {
+      "motorcycle": {
+        "iou": 0.7754546050133744,
+        "precision": 0.6871508379888268,
+        "f1": 0.3784615384615384,
+        "recall": 0.2611464968152866,
+        "accuracy": 0.2333965844402277,
+        "true_positives": 246,
+        "false_positives": 112,
+        "false_negatives": 696,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "car": {
+        "iou": 0.8029720146080543,
+        "precision": 0.8055555555555556,
+        "f1": 0.09847198641765706,
+        "recall": 0.05244122965641953,
+        "accuracy": 0.05178571428571429,
+        "true_positives": 29,
+        "false_positives": 7,
+        "false_negatives": 524,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "truck": {
+        "iou": 0.6524893522262574,
+        "precision": 0.7142857142857143,
+        "f1": 0.099009900990099,
+        "recall": 0.05319148936170213,
+        "accuracy": 0.052083333333333336,
+        "true_positives": 5,
+        "false_positives": 2,
+        "false_negatives": 89,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "bus": {
+        "iou": 0.0,
+        "precision": 0.0,
+        "f1": 0.0,
+        "recall": 0.0,
+        "accuracy": 0.0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 29,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "van": {
+        "iou": 0.0,
+        "precision": 0.0,
+        "f1": 0.0,
+        "recall": 0.0,
+        "accuracy": 0.0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 71,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "license_plate_2line": {
+        "iou": 0.9268155078826709,
+        "precision": 0.8581267217630854,
+        "f1": 0.7533252720677147,
+        "recall": 0.6713362068965517,
+        "accuracy": 0.6042677012609118,
+        "true_positives": 623,
+        "false_positives": 103,
+        "false_negatives": 305,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.6713362068965517,
+    "vehicle_macro_ap50": 0.1458271787271824,
+    "latency_ms_per_image": 6.315506300420604,
+    "peak_vram_mib": 3073.33544921875
+  },
+  "test_metrics": {},
+  "artifact": "/kaggle/working/output.zip"
+}

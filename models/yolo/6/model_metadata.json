@@ -1,0 +1,16 @@
+{
+  "model": "yolo",
+  "task": "vehicle_and_plate",
+  "class_names": {
+    "0": "motorcycle",
+    "1": "car",
+    "2": "truck",
+    "3": "bus",
+    "4": "van",
+    "5": "license_plate_2line"
+  },
+  "image_size": 640,
+  "source_label_format": "normalized class_id x1 y1 x2 y2",
+  "prediction_box_format": "absolute source-image x1 y1 x2 y2",
+  "checkpoint_selection_metric": "validation_mAP50"
+}
