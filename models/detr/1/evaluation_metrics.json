@@ -1,0 +1,50 @@
+{
+  "model": "transformer",
+  "task": "plate_only",
+  "split": "validation",
+  "checkpoint_selection_metric": "validation_mAP50",
+  "validation_metrics": {
+    "iou": 0.9319072943893286,
+    "precision": 0.7947882736156352,
+    "f1": 0.7917793401838833,
+    "recall": 0.7887931034482759,
+    "accuracy": 0.6553267681289168,
+    "true_positives": 732,
+    "false_positives": 189,
+    "false_negatives": 196,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.802842451054932,
+    "map75": 0.752577425729295,
+    "map50_95": 0.7229015432951644,
+    "per_class_ap": {
+      "license_plate_2line": {
+        "ap50": 0.802842451054932,
+        "ap75": 0.752577425729295,
+        "map50_95": 0.7229015432951644,
+        "targets": 928
+      }
+    },
+    "per_class_metrics": {
+      "license_plate_2line": {
+        "iou": 0.9319072943893286,
+        "precision": 0.7947882736156352,
+        "f1": 0.7917793401838833,
+        "recall": 0.7887931034482759,
+        "accuracy": 0.6553267681289168,
+        "true_positives": 732,
+        "false_positives": 189,
+        "false_negatives": 196,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.7887931034482759,
+    "vehicle_macro_ap50": null,
+    "latency_ms_per_image": 3.852425014706225,
+    "peak_vram_mib": 1862.9755859375
+  },
+  "test_metrics": {}
+}
