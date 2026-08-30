@@ -4,7 +4,8 @@ Ngày review: 2026-08-26
 
 > Các kết luận ở phần 1–12 là lịch sử trước khi sửa. Phần 13–14 ghi lại các
 > đợt tái kiểm tra trước đây. Trạng thái hiện hành và hướng dẫn chạy 50 epochs
-> nằm tại **phần 15**.
+> nằm tại **phần 18**. Các mô tả cũ về source `xyxy` và RT-DETR letterbox ở phần
+> lịch sử không còn là contract hiện hành.
 
 > **Kết luận hiện hành:** sáu notebook training đã đạt kiểm tra tĩnh để chạy
 > một lượt baseline tối đa 50 epochs. Người chạy chỉ cần điền các path `None`
@@ -360,13 +361,12 @@ Có ba lựa chọn:
 Chuỗi chuyển đổi hiện tại:
 
 ```text
-normalized source xyxy
-→ normalized YOLO xc,yc,width,height
-→ absolute pixel xyxy
-→ letterboxed absolute pixel xyxy
+normalized YOLO source class_id,xc,yc,width,height
+→ absolute source-image pixel xyxy (Faster R-CNN / RT-DETR adapter)
+→ COCO absolute pixel x,y,width,height (RT-DETR only)
 ```
 
-Các công thức chuyển `xyxy` sang YOLO và từ YOLO trở lại pixel `xyxy` là đúng.
+Không chuyển source label từ `xyxy` sang YOLO. Source đã là YOLO; staging chỉ validate và remap class. Faster R-CNN và RT-DETR mới chuyển YOLO sang pixel coordinates tại model adapter.
 
 ### 5.2. Letterbox
 
@@ -543,7 +543,7 @@ Rủi ro:
 `kaggle_split_dataset.ipynb` hợp lệ về cú pháp và thực hiện:
 
 - kiểm tra image/label stem khớp nhau;
-- parse source normalized `xyxy`;
+- parse source normalized YOLO `class_id x_center y_center width height`;
 - nhóm ảnh gần trùng bằng difference hash;
 - nhóm thêm theo crop của class 5;
 - giữ cả nhóm trong cùng một split để giảm leakage;
@@ -1688,6 +1688,32 @@ python -m unittest discover -s tests -p test_*.py -v
 python -m compileall -q src tests
   OK
 ```
+
+## 18. Contract hiện hành sau khi xác nhận label nguồn là YOLO
+
+Ngày cập nhật: 2026-08-31.
+
+Label nguồn và label trong split đều dùng YOLO normalized:
+
+```text
+class_id x_center y_center width height
+```
+
+Pipeline hiện hành:
+
+- split validate YOLO, bỏ từng dòng lỗi nhưng giữ ảnh, và ghi lại YOLO không đổi;
+- plate dHash chuyển `xc,yc,width,height` sang `xyxy` chỉ để crop ảnh;
+- EDA tính bbox edges, width, height và area từ YOLO đúng semantics;
+- staging của hai task chỉ lọc/remap class, không chuyển `xyxy` sang YOLO;
+- Faster R-CNN adapter đổi YOLO normalized sang absolute pixel `xyxy`;
+- RT-DETR adapter đổi sang COCO absolute pixel `x,y,width,height`; image processor
+  resize ảnh gốc về 640x640 trong cả train và exported inference;
+- YOLO đọc label YOLO trực tiếp và dùng native letterbox 640x640;
+- staging cache có schema version để không tái sử dụng output theo contract cũ.
+
+Các checkpoint hiện có metadata source `xyxy` là artifact theo contract cũ và không
+được dùng để resume hoặc so sánh với run mới. Phải tạo split/output directory mới,
+chạy EDA, smoke test, rồi mới train 50 epochs.
 
 ### 17.7. Sửa luồng continue/resume của YOLO
 

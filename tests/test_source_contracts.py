@@ -83,13 +83,32 @@ class SourceContractTests(unittest.TestCase):
                         "license_plate_2line", config["data"]["class_names"]
                     )
 
-    def test_source_xyxy_is_converted_to_normalized_yolo(self) -> None:
+    def test_source_yolo_is_preserved_while_class_is_remapped(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.txt"
             converted = _axis_aligned_record(
                 "5 0.40 0.55 0.10 0.05", path, 1, {5: 0}
             )
-        self.assertEqual(converted, "0 0.25000000 0.30000000 0.30000000 0.50000000")
+        self.assertEqual(converted, "0 0.40000000 0.55000000 0.10000000 0.05000000")
+
+    def test_plate_only_staging_ignores_vehicle_rows(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.txt"
+            converted = _axis_aligned_record(
+                "1 0.50 0.50 0.40 0.30", path, 1, {5: 0}
+            )
+        self.assertIsNone(converted)
+
+    def test_yolo_width_and_height_are_not_mistaken_for_corners(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.txt"
+            converted = _axis_aligned_record(
+                "5 0.672055 0.460409 0.655890 0.460409", path, 16, {5: 0}
+            )
+        self.assertEqual(
+            converted,
+            "0 0.67205500 0.46040900 0.65589000 0.46040900",
+        )
 
     def test_ap_matches_an_available_ground_truth(self) -> None:
         if torch is None:

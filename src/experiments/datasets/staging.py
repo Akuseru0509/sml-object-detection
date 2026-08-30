@@ -1,4 +1,4 @@
-"""Normalize existing YOLO splits into task-specific detection datasets."""
+"""Validate YOLO splits and build task-specific detection datasets."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from typing import Any
 
 
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
+STAGING_SCHEMA_VERSION = 2
 
 
 def _split_paths(data_root: Path, split: str) -> tuple[Path, Path] | None:
@@ -70,39 +71,42 @@ def _axis_aligned_record(
     path: Path,
     line_number: int,
     class_remap: dict[int, int] | None,
-) -> str:
+) -> str | None:
     fields = line.split()
     if len(fields) != 5:
         raise ValueError(
-            f"{path}:{line_number}: expected class_id x1 y1 x2 y2"
+            f"{path}:{line_number}: expected class_id x_center y_center width height"
         )
     try:
         source_class = int(fields[0])
-        x1, y1, x2, y2 = (float(value) for value in fields[1:])
+        x_center, y_center, width, height = (
+            float(value) for value in fields[1:]
+        )
     except ValueError as error:
         raise ValueError(f"{path}:{line_number}: non-numeric label") from error
-    if not all(math.isfinite(value) for value in (x1, y1, x2, y2)):
+    values = (x_center, y_center, width, height)
+    if not all(math.isfinite(value) for value in values):
         raise ValueError(f"{path}:{line_number}: coordinates must be finite")
-    if not all(0.0 <= value <= 1.0 for value in (x1, y1, x2, y2)):
+    if not all(0.0 <= value <= 1.0 for value in values):
         raise ValueError(f"{path}:{line_number}: coordinates must be normalized")
+    if width <= 0 or height <= 0:
+        raise ValueError(f"{path}:{line_number}: box has no area")
+    x_min, y_min = x_center - width / 2, y_center - height / 2
+    x_max, y_max = x_center + width / 2, y_center + height / 2
+    tolerance = 1e-6
+    if (
+        x_min < -tolerance
+        or y_min < -tolerance
+        or x_max > 1.0 + tolerance
+        or y_max > 1.0 + tolerance
+    ):
+        raise ValueError(f"{path}:{line_number}: box extends outside the image")
     if class_remap is None:
         target_class = source_class
     elif source_class in class_remap:
         target_class = class_remap[source_class]
     else:
-        raise ValueError(
-            f"{path}:{line_number}: source class {source_class} "
-            "is not in class_remap"
-        )
-
-    x_min, x_max = sorted((x1, x2))
-    y_min, y_max = sorted((y1, y2))
-    width = x_max - x_min
-    height = y_max - y_min
-    x_center = (x_min + x_max) / 2
-    y_center = (y_min + y_max) / 2
-    if width <= 0 or height <= 0:
-        raise ValueError(f"{path}:{line_number}: box has no area")
+        return None
     return (
         f"{target_class} {x_center:.8f} {y_center:.8f} "
         f"{width:.8f} {height:.8f}"
@@ -114,13 +118,17 @@ def _convert_label(
     destination: Path,
     class_remap: dict[int, int] | None,
 ) -> None:
-    records = [
-        _axis_aligned_record(line.strip(), source, line_number, class_remap)
-        for line_number, line in enumerate(
-            source.read_text(encoding="utf-8").splitlines(), start=1
+    records = []
+    for line_number, line in enumerate(
+        source.read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        if not line.strip():
+            continue
+        record = _axis_aligned_record(
+            line.strip(), source, line_number, class_remap
         )
-        if line.strip()
-    ]
+        if record is not None:
+            records.append(record)
     destination.write_text(
         "\n".join(records) + ("\n" if records else ""), encoding="utf-8"
     )
@@ -152,6 +160,8 @@ def _fingerprint(
                 (split, image.name, image.stat().st_size, label.stat().st_size)
             )
     payload = {
+        "staging_schema_version": STAGING_SCHEMA_VERSION,
+        "source_label_format": "yolo_normalized_xywh",
         "source": str(data_root.resolve()),
         "task": config["task"],
         "class_names": config["data"]["class_names"],
@@ -163,7 +173,7 @@ def _fingerprint(
 
 
 def prepare_task_dataset(config: dict[str, Any]) -> Path:
-    """Convert polygons/classes into a reusable axis-aligned split."""
+    """Validate and remap YOLO labels into a reusable task split."""
     if not config["data"].get("available", True):
         raise ValueError(config["data"]["unavailable_reason"])
     data_root = Path(config["data"]["data"])
@@ -222,6 +232,8 @@ def prepare_task_dataset(config: dict[str, Any]) -> Path:
                 "class_remap": class_remap,
                 "split_counts": split_counts,
                 "fingerprint": fingerprint,
+                "staging_schema_version": STAGING_SCHEMA_VERSION,
+                "source_label_format": "normalized class_id x_center y_center width height",
             },
             indent=2,
         )

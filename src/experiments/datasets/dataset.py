@@ -72,8 +72,20 @@ class DetectionDataset(Dataset[tuple[Image.Image, dict[str, Any]]]):
             if (
                 not 0 <= class_id < self.num_classes
                 or not all(math.isfinite(value) for value in values)
+                or not all(0.0 <= value <= 1.0 for value in values)
+                or box_width <= 0
+                or box_height <= 0
             ):
                 raise ValueError(f"{path}:{line_number}: invalid detection label")
+            if (
+                x_center - box_width / 2 < -1e-6
+                or y_center - box_height / 2 < -1e-6
+                or x_center + box_width / 2 > 1.0 + 1e-6
+                or y_center + box_height / 2 > 1.0 + 1e-6
+            ):
+                raise ValueError(
+                    f"{path}:{line_number}: box extends outside the image"
+                )
             x1 = (x_center - box_width / 2) * width
             y1 = (y_center - box_height / 2) * height
             x2 = (x_center + box_width / 2) * width
