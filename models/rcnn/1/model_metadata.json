@@ -1,0 +1,13 @@
+{
+  "model": "cnn",
+  "task": "plate_only",
+  "class_names": {
+    "0": "license_plate_2line"
+  },
+  "image_size": 800,
+  "min_size": 800,
+  "max_size": 1333,
+  "source_label_format": "normalized class_id x1 y1 x2 y2",
+  "prediction_box_format": "absolute source-image x1 y1 x2 y2",
+  "checkpoint_selection_metric": "validation_mAP50"
+}
