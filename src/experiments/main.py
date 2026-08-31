@@ -126,7 +126,23 @@ def train_yolo(
 ) -> dict[str, Any]:
     run_dir = _run_dir(config)
     run_dir.mkdir(parents=True, exist_ok=True)
-    write_resolved_config(config, run_dir / "config.resolved.yaml")
+    resolved_config_path = run_dir / "config.resolved.yaml"
+    if resume:
+        if not resolved_config_path.is_file():
+            raise FileNotFoundError(
+                f"Cannot validate resume contract; missing {resolved_config_path}"
+            )
+        import yaml
+
+        previous_config = yaml.safe_load(
+            resolved_config_path.read_text(encoding="utf-8")
+        )
+        if previous_config != config:
+            raise ValueError(
+                "YOLO resume configuration or data contract differs from the "
+                "current run; start a new run directory"
+            )
+    write_resolved_config(config, resolved_config_path)
     native_dir = run_dir / "native"
     native_last = native_dir / "weights" / "last.pt"
     model_config = config["model"]

@@ -9,6 +9,8 @@ from typing import Any
 
 MODEL_KEYS = ("cnn", "transformer", "yolo")
 TASK_KEYS = ("vehicle_and_plate", "plate_only")
+DATA_CONTRACT_VERSION = 2
+SOURCE_LABEL_FORMAT = "normalized class_id x_center y_center width height"
 REQUIRED_SECTIONS = ("model", "training", "evaluation", "runtime", "tasks")
 
 SECTION_KEYS = {
@@ -170,6 +172,8 @@ def load_config(
             raise ValueError("class_remap contains an invalid source or target class")
         task_config["class_remap"] = normalized_remap
     resolved["data"] = task_config
+    resolved["data"]["data_contract_version"] = DATA_CONTRACT_VERSION
+    resolved["data"]["source_label_format"] = SOURCE_LABEL_FORMAT
 
     model = resolved["model"]
     training = resolved["training"]

@@ -1,0 +1,418 @@
+{
+  "model": "cnn",
+  "task": "vehicle_and_plate",
+  "split": "test",
+  "checkpoint_selection_metric": "validation_mAP50",
+  "validation_metrics": {
+    "iou": 0.819650110534337,
+    "precision": 0.648696682464455,
+    "f1": 0.5087108013937283,
+    "recall": 0.41841803591899124,
+    "accuracy": 0.3411214953271028,
+    "true_positives": 1095,
+    "false_positives": 593,
+    "false_negatives": 1522,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.27816392345091323,
+    "map75": 0.13500898951541454,
+    "map50_95": 0.1489874194164436,
+    "per_class_ap": {
+      "motorcycle": {
+        "ap50": 0.30758951284205716,
+        "ap75": 0.08894249261379655,
+        "map50_95": 0.1315506471780002,
+        "targets": 942
+      },
+      "car": {
+        "ap50": 0.16914900285364748,
+        "ap75": 0.053355929856988345,
+        "map50_95": 0.06733534456186442,
+        "targets": 553
+      },
+      "truck": {
+        "ap50": 0.1390591575895436,
+        "ap75": 0.010004938558646998,
+        "map50_95": 0.045331083008619245,
+        "targets": 94
+      },
+      "bus": {
+        "ap50": 0.1559183535762483,
+        "ap75": 0.0019444444444444444,
+        "map50_95": 0.045065429599640126,
+        "targets": 29
+      },
+      "van": {
+        "ap50": 0.1754927326720191,
+        "ap75": 0.03398860398860398,
+        "map50_95": 0.051754219459089444,
+        "targets": 71
+      },
+      "license_plate_2line": {
+        "ap50": 0.7217747811719637,
+        "ap75": 0.621817527630007,
+        "map50_95": 0.552887792691448,
+        "targets": 928
+      }
+    },
+    "per_class_metrics": {
+      "motorcycle": {
+        "iou": 0.7346947048649644,
+        "precision": 0.5,
+        "f1": 0.38671874999999994,
+        "recall": 0.31528662420382164,
+        "accuracy": 0.2397094430992736,
+        "true_positives": 297,
+        "false_positives": 297,
+        "false_negatives": 645,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "car": {
+        "iou": 0.721335219274653,
+        "precision": 0.505,
+        "f1": 0.2682602921646746,
+        "recall": 0.18264014466546113,
+        "accuracy": 0.1549079754601227,
+        "true_positives": 101,
+        "false_positives": 99,
+        "false_negatives": 452,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "truck": {
+        "iou": 0.6849337331950665,
+        "precision": 0.32653061224489793,
+        "f1": 0.22377622377622378,
+        "recall": 0.1702127659574468,
+        "accuracy": 0.12598425196850394,
+        "true_positives": 16,
+        "false_positives": 33,
+        "false_negatives": 78,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "bus": {
+        "iou": 0.6185741424560547,
+        "precision": 0.5714285714285714,
+        "f1": 0.2222222222222222,
+        "recall": 0.13793103448275862,
+        "accuracy": 0.125,
+        "true_positives": 4,
+        "false_positives": 3,
+        "false_negatives": 25,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "van": {
+        "iou": 0.7059201002120972,
+        "precision": 0.5172413793103449,
+        "f1": 0.3,
+        "recall": 0.2112676056338028,
+        "accuracy": 0.17647058823529413,
+        "true_positives": 15,
+        "false_positives": 14,
+        "false_negatives": 56,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "license_plate_2line": {
+        "iou": 0.8798121582165226,
+        "precision": 0.8182941903584673,
+        "f1": 0.7622337363270006,
+        "recall": 0.7133620689655172,
+        "accuracy": 0.6158139534883721,
+        "true_positives": 662,
+        "false_positives": 147,
+        "false_negatives": 266,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.7133620689655172,
+    "vehicle_macro_ap50": 0.18944175190670315,
+    "latency_ms_per_image": 17.608825701680864,
+    "peak_vram_mib": 14760.83056640625
+  },
+  "test_metrics": {
+    "iou": 0.8193335077510431,
+    "precision": 0.6201550387596899,
+    "f1": 0.48814832199014313,
+    "recall": 0.4024767801857585,
+    "accuracy": 0.3228810928283142,
+    "true_positives": 1040,
+    "false_positives": 637,
+    "false_negatives": 1544,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.20919203519072446,
+    "map75": 0.12256923157710752,
+    "map50_95": 0.1259668956939103,
+    "per_class_ap": {
+      "motorcycle": {
+        "ap50": 0.2506385274299393,
+        "ap75": 0.058567803307729246,
+        "map50_95": 0.09659892021428373,
+        "targets": 918
+      },
+      "car": {
+        "ap50": 0.1301521454169451,
+        "ap75": 0.037516505491232144,
+        "map50_95": 0.056224023757936836,
+        "targets": 545
+      },
+      "truck": {
+        "ap50": 0.07055034012128028,
+        "ap75": 0.0014614343118010032,
+        "map50_95": 0.01968491242461764,
+        "targets": 96
+      },
+      "bus": {
+        "ap50": 0.04754423172455959,
+        "ap75": 0.021666666666666667,
+        "map50_95": 0.022956524589048222,
+        "targets": 29
+      },
+      "van": {
+        "ap50": 0.04484403802436682,
+        "ap75": 0.0093439350864724,
+        "map50_95": 0.018701117138491374,
+        "targets": 57
+      },
+      "license_plate_2line": {
+        "ap50": 0.7114229284272557,
+        "ap75": 0.6068590445987436,
+        "map50_95": 0.541635876039084,
+        "targets": 939
+      }
+    },
+    "per_class_metrics": {
+      "motorcycle": {
+        "iou": 0.7148009590975201,
+        "precision": 0.4833948339483395,
+        "f1": 0.35890410958904106,
+        "recall": 0.28540305010893247,
+        "accuracy": 0.21869782971619364,
+        "true_positives": 262,
+        "false_positives": 280,
+        "false_negatives": 656,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "car": {
+        "iou": 0.7347023022802253,
+        "precision": 0.42410714285714285,
+        "f1": 0.247074122236671,
+        "recall": 0.1743119266055046,
+        "accuracy": 0.14094955489614244,
+        "true_positives": 95,
+        "false_positives": 129,
+        "false_negatives": 450,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "truck": {
+        "iou": 0.6450860351324081,
+        "precision": 0.24,
+        "f1": 0.1643835616438356,
+        "recall": 0.125,
+        "accuracy": 0.08955223880597014,
+        "true_positives": 12,
+        "false_positives": 38,
+        "false_negatives": 84,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "bus": {
+        "iou": 0.7506148517131805,
+        "precision": 0.2222222222222222,
+        "f1": 0.1702127659574468,
+        "recall": 0.13793103448275862,
+        "accuracy": 0.09302325581395349,
+        "true_positives": 4,
+        "false_positives": 14,
+        "false_negatives": 25,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "van": {
+        "iou": 0.7391856431961059,
+        "precision": 0.22727272727272727,
+        "f1": 0.12658227848101267,
+        "recall": 0.08771929824561403,
+        "accuracy": 0.06756756756756757,
+        "true_positives": 5,
+        "false_positives": 17,
+        "false_negatives": 52,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      },
+      "license_plate_2line": {
+        "iou": 0.8770284864297446,
+        "precision": 0.8063337393422655,
+        "f1": 0.7522727272727273,
+        "recall": 0.7050053248136315,
+        "accuracy": 0.6029143897996357,
+        "true_positives": 662,
+        "false_positives": 159,
+        "false_negatives": 277,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.7050053248136315,
+    "vehicle_macro_ap50": 0.10874585654341822,
+    "latency_ms_per_image": 15.920100772151265,
+    "peak_vram_mib": 14760.83056640625
+  },
+  "iou": 0.8193335077510431,
+  "precision": 0.6201550387596899,
+  "f1": 0.48814832199014313,
+  "recall": 0.4024767801857585,
+  "accuracy": 0.3228810928283142,
+  "true_positives": 1040,
+  "false_positives": 637,
+  "false_negatives": 1544,
+  "confidence_threshold": 0.25,
+  "iou_threshold": 0.5,
+  "accuracy_definition": "TP / (TP + FP + FN)",
+  "map50": 0.20919203519072446,
+  "map75": 0.12256923157710752,
+  "map50_95": 0.1259668956939103,
+  "per_class_ap": {
+    "motorcycle": {
+      "ap50": 0.2506385274299393,
+      "ap75": 0.058567803307729246,
+      "map50_95": 0.09659892021428373,
+      "targets": 918
+    },
+    "car": {
+      "ap50": 0.1301521454169451,
+      "ap75": 0.037516505491232144,
+      "map50_95": 0.056224023757936836,
+      "targets": 545
+    },
+    "truck": {
+      "ap50": 0.07055034012128028,
+      "ap75": 0.0014614343118010032,
+      "map50_95": 0.01968491242461764,
+      "targets": 96
+    },
+    "bus": {
+      "ap50": 0.04754423172455959,
+      "ap75": 0.021666666666666667,
+      "map50_95": 0.022956524589048222,
+      "targets": 29
+    },
+    "van": {
+      "ap50": 0.04484403802436682,
+      "ap75": 0.0093439350864724,
+      "map50_95": 0.018701117138491374,
+      "targets": 57
+    },
+    "license_plate_2line": {
+      "ap50": 0.7114229284272557,
+      "ap75": 0.6068590445987436,
+      "map50_95": 0.541635876039084,
+      "targets": 939
+    }
+  },
+  "per_class_metrics": {
+    "motorcycle": {
+      "iou": 0.7148009590975201,
+      "precision": 0.4833948339483395,
+      "f1": 0.35890410958904106,
+      "recall": 0.28540305010893247,
+      "accuracy": 0.21869782971619364,
+      "true_positives": 262,
+      "false_positives": 280,
+      "false_negatives": 656,
+      "confidence_threshold": 0.25,
+      "iou_threshold": 0.5,
+      "accuracy_definition": "TP / (TP + FP + FN)"
+    },
+    "car": {
+      "iou": 0.7347023022802253,
+      "precision": 0.42410714285714285,
+      "f1": 0.247074122236671,
+      "recall": 0.1743119266055046,
+      "accuracy": 0.14094955489614244,
+      "true_positives": 95,
+      "false_positives": 129,
+      "false_negatives": 450,
+      "confidence_threshold": 0.25,
+      "iou_threshold": 0.5,
+      "accuracy_definition": "TP / (TP + FP + FN)"
+    },
+    "truck": {
+      "iou": 0.6450860351324081,
+      "precision": 0.24,
+      "f1": 0.1643835616438356,
+      "recall": 0.125,
+      "accuracy": 0.08955223880597014,
+      "true_positives": 12,
+      "false_positives": 38,
+      "false_negatives": 84,
+      "confidence_threshold": 0.25,
+      "iou_threshold": 0.5,
+      "accuracy_definition": "TP / (TP + FP + FN)"
+    },
+    "bus": {
+      "iou": 0.7506148517131805,
+      "precision": 0.2222222222222222,
+      "f1": 0.1702127659574468,
+      "recall": 0.13793103448275862,
+      "accuracy": 0.09302325581395349,
+      "true_positives": 4,
+      "false_positives": 14,
+      "false_negatives": 25,
+      "confidence_threshold": 0.25,
+      "iou_threshold": 0.5,
+      "accuracy_definition": "TP / (TP + FP + FN)"
+    },
+    "van": {
+      "iou": 0.7391856431961059,
+      "precision": 0.22727272727272727,
+      "f1": 0.12658227848101267,
+      "recall": 0.08771929824561403,
+      "accuracy": 0.06756756756756757,
+      "true_positives": 5,
+      "false_positives": 17,
+      "false_negatives": 52,
+      "confidence_threshold": 0.25,
+      "iou_threshold": 0.5,
+      "accuracy_definition": "TP / (TP + FP + FN)"
+    },
+    "license_plate_2line": {
+      "iou": 0.8770284864297446,
+      "precision": 0.8063337393422655,
+      "f1": 0.7522727272727273,
+      "recall": 0.7050053248136315,
+      "accuracy": 0.6029143897996357,
+      "true_positives": 662,
+      "false_positives": 159,
+      "false_negatives": 277,
+      "confidence_threshold": 0.25,
+      "iou_threshold": 0.5,
+      "accuracy_definition": "TP / (TP + FP + FN)"
+    }
+  },
+  "plate_recall": 0.7050053248136315,
+  "vehicle_macro_ap50": 0.10874585654341822,
+  "latency_ms_per_image": 15.920100772151265,
+  "peak_vram_mib": 14760.83056640625
+}

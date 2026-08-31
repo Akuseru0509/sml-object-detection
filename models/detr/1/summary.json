@@ -1,0 +1,96 @@
+{
+  "model": "transformer",
+  "task": "plate_only",
+  "best_epoch": 26,
+  "best_score": 0.7858773924532205,
+  "checkpoint": "/kaggle/working/artifacts/checkpoints/transformer/plate_only/best.pt",
+  "checkpoint_selection_metric": "validation_mAP50",
+  "elapsed_seconds": 3134.234372248,
+  "validation_metrics": {
+    "iou": 0.9338460003918615,
+    "precision": 0.766384778012685,
+    "f1": 0.7737459978655284,
+    "recall": 0.78125,
+    "accuracy": 0.6309834638816362,
+    "true_positives": 725,
+    "false_positives": 221,
+    "false_negatives": 203,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.7858773924532205,
+    "map75": 0.7465982313374149,
+    "map50_95": 0.7126056769750779,
+    "per_class_ap": {
+      "license_plate_2line": {
+        "ap50": 0.7858773924532205,
+        "ap75": 0.7465982313374149,
+        "map50_95": 0.7126056769750779,
+        "targets": 928
+      }
+    },
+    "per_class_metrics": {
+      "license_plate_2line": {
+        "iou": 0.9338460003918615,
+        "precision": 0.766384778012685,
+        "f1": 0.7737459978655284,
+        "recall": 0.78125,
+        "accuracy": 0.6309834638816362,
+        "true_positives": 725,
+        "false_positives": 221,
+        "false_negatives": 203,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.78125,
+    "vehicle_macro_ap50": null,
+    "latency_ms_per_image": 3.834185869747113,
+    "peak_vram_mib": 1711.54736328125
+  },
+  "test_metrics": {
+    "iou": 0.9316207774845958,
+    "precision": 0.8129251700680272,
+    "f1": 0.7874794069192751,
+    "recall": 0.7635782747603834,
+    "accuracy": 0.6494565217391305,
+    "true_positives": 717,
+    "false_positives": 165,
+    "false_negatives": 222,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.7613463828342969,
+    "map75": 0.7175907790296312,
+    "map50_95": 0.6806516426203102,
+    "per_class_ap": {
+      "license_plate_2line": {
+        "ap50": 0.7613463828342969,
+        "ap75": 0.7175907790296312,
+        "map50_95": 0.6806516426203102,
+        "targets": 939
+      }
+    },
+    "per_class_metrics": {
+      "license_plate_2line": {
+        "iou": 0.9316207774845958,
+        "precision": 0.8129251700680272,
+        "f1": 0.7874794069192751,
+        "recall": 0.7635782747603834,
+        "accuracy": 0.6494565217391305,
+        "true_positives": 717,
+        "false_positives": 165,
+        "false_negatives": 222,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.7635782747603834,
+    "vehicle_macro_ap50": null,
+    "latency_ms_per_image": 3.79145178270029,
+    "peak_vram_mib": 1787.4130859375
+  },
+  "artifact": "/kaggle/working/output.zip"
+}

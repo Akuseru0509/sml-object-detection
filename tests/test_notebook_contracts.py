@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import math
 import unittest
 from pathlib import Path
 
@@ -18,6 +19,7 @@ TRAINING_NOTEBOOKS = [
     path for path in sorted(NOTEBOOKS.glob("kaggle_*.ipynb"))
     if path.name not in AUXILIARY_NOTEBOOKS
 ]
+ALL_NOTEBOOKS = sorted(NOTEBOOKS.rglob("*.ipynb"))
 
 
 def notebook_source(path: Path) -> tuple[dict, str]:
@@ -32,12 +34,7 @@ def notebook_source(path: Path) -> tuple[dict, str]:
 
 class NotebookContractTests(unittest.TestCase):
     def test_every_code_cell_compiles(self) -> None:
-        paths = [
-            NOTEBOOKS / "kaggle_split_dataset.ipynb",
-            NOTEBOOKS / "kaggle_dataset_eda.ipynb",
-            *TRAINING_NOTEBOOKS,
-        ]
-        for path in paths:
+        for path in ALL_NOTEBOOKS:
             notebook, _ = notebook_source(path)
             for index, cell in enumerate(notebook.get("cells", [])):
                 if cell.get("cell_type") != "code":
@@ -94,8 +91,15 @@ class NotebookContractTests(unittest.TestCase):
             "dataloader_rng_state",
             "'associations'",
             "'vehicle_box'",
+            "def parse_source_yolo",
+            "normalized class_id x_center y_center width height",
+            "DATA_CONTRACT_VERSION = 2",
+            "'data_contract_version': DATA_CONTRACT_VERSION",
         )
-        forbidden = ("''.join(records)", "cache='ram'")
+        forbidden = (
+            "''.join(records)", "cache='ram'", "def parse_source_xyxy",
+            "def normalized_xyxy_to_yolo", "normalized class_id x1 y1 x2 y2",
+        )
         for path in TRAINING_NOTEBOOKS:
             _, source = notebook_source(path)
             for fragment in required:
@@ -111,6 +115,8 @@ class NotebookContractTests(unittest.TestCase):
                 self.assertIn("dataset_image_size = None", source)
             elif "_transformer_" in path.name:
                 self.assertIn("'image_size': 640", source)
+                self.assertIn("boxes = source_boxes.clone()", source)
+                self.assertIn("'processed_size': torch.tensor([height, width])", source)
             elif "_yolo_" in path.name:
                 self.assertIn("'image_size': 640", source)
                 self.assertIn("'rect': False", source)
@@ -189,8 +195,9 @@ class NotebookContractTests(unittest.TestCase):
             "ratio_deviations",
             "large_deviations",
             "object_cost + image_cost",
-            "DROP_ZERO_AREA_BOXES = True",
-            "dropped_zero_area_boxes",
+            "SKIP_INVALID_LABEL_ROWS = True",
+            "skipped_invalid_label_rows",
+            "def parse_source_yolo",
             "images_without_license_plate",
             "sanitized_records",
             "CREATE_DOWNLOAD_ZIP = True",
@@ -211,7 +218,7 @@ class NotebookContractTests(unittest.TestCase):
     def test_eda_notebook_contract(self) -> None:
         _, source = notebook_source(NOTEBOOKS / "kaggle_dataset_eda.ipynb")
         for fragment in (
-            "normalized class_id x1 y1 x2 y2",
+            "normalized class_id x_center y_center width height",
             "split_summary.csv",
             "class_distribution.csv",
             "bbox_statistics.csv",
@@ -225,11 +232,7 @@ class NotebookContractTests(unittest.TestCase):
             self.assertIn(fragment, source)
 
     def test_notebooks_have_no_committed_execution_state(self) -> None:
-        for path in [
-            NOTEBOOKS / "kaggle_split_dataset.ipynb",
-            NOTEBOOKS / "kaggle_dataset_eda.ipynb",
-            *TRAINING_NOTEBOOKS,
-        ]:
+        for path in ALL_NOTEBOOKS:
             notebook, _ = notebook_source(path)
             for index, cell in enumerate(notebook.get("cells", [])):
                 if cell.get("cell_type") != "code":
@@ -237,6 +240,26 @@ class NotebookContractTests(unittest.TestCase):
                 with self.subTest(notebook=path.name, cell=index):
                     self.assertIsNone(cell.get("execution_count"))
                     self.assertFalse(cell.get("outputs", []))
+
+    def test_split_parser_preserves_yolo_geometry(self) -> None:
+        _, source = notebook_source(NOTEBOOKS / "kaggle_split_dataset.ipynb")
+        tree = ast.parse(source)
+        function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "parse_source_yolo"
+        )
+        namespace = {
+            "math": math,
+            "CLASS_NAMES": {0: "motorcycle", 1: "car", 2: "truck", 3: "bus", 4: "van", 5: "license_plate_2line"},
+        }
+        exec(
+            compile(ast.Module(body=[function], type_ignores=[]), "split-parser", "exec"),
+            namespace,
+        )
+        parsed = namespace["parse_source_yolo"](
+            "5 0.398438 0.542448 0.131771 0.070312", Path("sample.txt"), 1
+        )
+        self.assertEqual(parsed, (5, 0.398438, 0.542448, 0.131771, 0.070312))
 
 
 if __name__ == "__main__":

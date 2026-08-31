@@ -12,7 +12,7 @@
     "metrics/mAP50-95(B)": 0.576613674612221,
     "fitness": 0.576613674612221
   },
-  "elapsed_seconds": 386.8892603329999,
+  "elapsed_seconds": 390.6281701669999,
   "smoke_test": {
     "status": "passed",
     "model": "yolo",
@@ -40,7 +40,7 @@
     },
     "train_batch_size": 2,
     "checkpoint": "/kaggle/working/artifacts/smoke_tests/yolo/plate_only/native/weights/best.pt",
-    "elapsed_seconds": 149.72451874
+    "elapsed_seconds": 150.22668538100004
   },
   "validation_metrics": {
     "iou": 0.9193026184342629,
@@ -82,9 +82,51 @@
     },
     "plate_recall": 0.7413793103448276,
     "vehicle_macro_ap50": null,
-    "latency_ms_per_image": 6.326085710083719,
+    "latency_ms_per_image": 6.927444296218446,
     "peak_vram_mib": 3073.27880859375
   },
-  "test_metrics": {},
+  "test_metrics": {
+    "iou": 0.9099298341477171,
+    "precision": 0.807361963190184,
+    "f1": 0.750285062713797,
+    "recall": 0.7007454739084132,
+    "accuracy": 0.6003649635036497,
+    "true_positives": 658,
+    "false_positives": 157,
+    "false_negatives": 281,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.7354610634018328,
+    "map75": 0.68490948476852,
+    "map50_95": 0.6077600780524086,
+    "per_class_ap": {
+      "license_plate_2line": {
+        "ap50": 0.7354610634018328,
+        "ap75": 0.68490948476852,
+        "map50_95": 0.6077600780524086,
+        "targets": 939
+      }
+    },
+    "per_class_metrics": {
+      "license_plate_2line": {
+        "iou": 0.9099298341477171,
+        "precision": 0.807361963190184,
+        "f1": 0.750285062713797,
+        "recall": 0.7007454739084132,
+        "accuracy": 0.6003649635036497,
+        "true_positives": 658,
+        "false_positives": 157,
+        "false_negatives": 281,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.7007454739084132,
+    "vehicle_macro_ap50": null,
+    "latency_ms_per_image": 6.464925202532028,
+    "peak_vram_mib": 3082.37158203125
+  },
   "artifact": "/kaggle/working/output.zip"
 }
