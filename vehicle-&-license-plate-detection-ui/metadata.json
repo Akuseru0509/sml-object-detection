@@ -1,0 +1,6 @@
+{
+  "name": "Vehicle & License Plate Detection UI",
+  "description": "Giao diện trực quan hoá nhận diện phương tiện và biển số xe (Car, Motorcycle, Truck, Bus, Van, License Plate OCR) với đo lường inference time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
