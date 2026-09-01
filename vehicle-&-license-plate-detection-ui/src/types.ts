@@ -8,7 +8,6 @@ export type VehicleClass =
   | 'license_plate_2line';
 
 export type DetectionMode = 'plate_only' | 'vehicle_and_plate';
-export type DetectionModel = 'yolo' | 'detr';
 
 export interface BoundingBox {
   id: string;

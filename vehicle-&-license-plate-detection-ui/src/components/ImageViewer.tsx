@@ -106,7 +106,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
     exportAnnotatedImage(
       canvasRef.current,
       detectionResult?.inferenceTimeMs || 18.2,
-      detectionResult?.modelName || 'YOLO CPU'
+      detectionResult?.modelName || 'DETR CPU'
     );
   };
 
@@ -156,7 +156,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
             </>
           ) : (
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap flex items-center gap-1">
-              <Upload className="w-3.5 h-3.5 text-indigo-600" /> Upload an image to run local YOLO inference
+              <Upload className="w-3.5 h-3.5 text-indigo-600" /> Upload an image to run local DETR inference
             </span>
           )}
         </div>
@@ -288,7 +288,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
                     <div className="w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
                     <div>
                       <div className="text-xs font-black tracking-wider uppercase text-slate-900">RUNNING AI INFERENCE</div>
-                      <div className="text-[11px] text-indigo-600 font-mono font-bold">YOLO CPU + Plate ROI + Tesseract OCR...</div>
+                      <div className="text-[11px] text-indigo-600 font-mono font-bold">DETR CPU + Plate ROI + Gemini OCR...</div>
                     </div>
                   </div>
                 </div>

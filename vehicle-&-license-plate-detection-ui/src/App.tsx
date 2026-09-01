@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { DetectionMode, DetectionModel, DetectionResult } from './types';
+import { DetectionMode, DetectionResult } from './types';
 import { runDetectionPipeline } from './utils/detector';
 import { Header } from './components/Header';
 import { ImageViewer } from './components/ImageViewer';
@@ -10,7 +10,6 @@ import { InferenceStatsBar } from './components/InferenceStatsBar';
 
 export default function App() {
   const [mode, setMode] = useState<DetectionMode>('vehicle_and_plate');
-  const [model, setModel] = useState<DetectionModel>('yolo');
   const [activePresetId] = useState<string | null>(null);
   const [currentImage, setCurrentImage] = useState<string | null>(null);
   const [currentFile, setCurrentFile] = useState<File | null>(null);
@@ -26,14 +25,7 @@ export default function App() {
   const handleModeChange = async (newMode: DetectionMode) => {
     setMode(newMode);
     if (currentFile) {
-      await runDetection(currentFile, newMode, confidenceThreshold, model);
-    }
-  };
-
-  const handleModelChange = async (newModel: DetectionModel) => {
-    setModel(newModel);
-    if (currentFile) {
-      await runDetection(currentFile, mode, confidenceThreshold, newModel);
+      await runDetection(currentFile, newMode, confidenceThreshold);
     }
   };
 
@@ -51,19 +43,18 @@ export default function App() {
 
   const handleRunDetection = async () => {
     if (!currentFile) return;
-    await runDetection(currentFile, mode, confidenceThreshold, model);
+    await runDetection(currentFile, mode, confidenceThreshold);
   };
 
   const runDetection = async (
     file: File,
     selectedMode: DetectionMode,
-    confidence: number,
-    selectedModel: DetectionModel
+    confidence: number
   ) => {
     setIsDetecting(true);
     setErrorMessage(null);
     try {
-      const result = await runDetectionPipeline(file, selectedMode, confidence, selectedModel);
+      const result = await runDetectionPipeline(file, selectedMode, confidence);
       setDetectionResult(result);
     } catch (error) {
       setDetectionResult(null);
@@ -78,9 +69,7 @@ export default function App() {
       {/* Top Header Navigation */}
       <Header
         mode={mode}
-        model={model}
         onModeChange={handleModeChange}
-        onModelChange={handleModelChange}
         isDetecting={isDetecting}
       />
 

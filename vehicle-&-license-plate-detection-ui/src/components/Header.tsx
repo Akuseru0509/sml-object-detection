@@ -1,15 +1,13 @@
 import React from 'react';
-import { DetectionMode, DetectionModel } from '../types';
+import { DetectionMode } from '../types';
 
 interface HeaderProps {
   mode: DetectionMode;
-  model: DetectionModel;
   onModeChange: (mode: DetectionMode) => void;
-  onModelChange: (model: DetectionModel) => void;
   isDetecting: boolean;
 }
 
-export const Header: React.FC<HeaderProps> = ({ mode, model, onModeChange, onModelChange, isDetecting }) => {
+export const Header: React.FC<HeaderProps> = ({ mode, onModeChange, isDetecting }) => {
   return (
     <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-8 shrink-0 z-30 sticky top-0">
       <div className="flex items-center gap-3">
@@ -32,39 +30,6 @@ export const Header: React.FC<HeaderProps> = ({ mode, model, onModeChange, onMod
             SYSTEM READY
           </span>
         </div>
-
-        <div className="h-5 w-px bg-slate-200 hidden sm:block"></div>
-
-        <div className="flex items-center gap-2 p-1 bg-slate-50 border border-slate-200 rounded-lg">
-          <button
-            id="btn-model-yolo"
-            type="button"
-            onClick={() => onModelChange('yolo')}
-            disabled={isDetecting}
-            className={`px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider transition-all ${
-              model === 'yolo'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'bg-transparent text-slate-600 hover:bg-slate-200/60'
-            }`}
-          >
-            YOLO
-          </button>
-          <button
-            id="btn-model-detr"
-            type="button"
-            onClick={() => onModelChange('detr')}
-            disabled={isDetecting}
-            className={`px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider transition-all ${
-              model === 'detr'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-transparent text-slate-600 hover:bg-slate-200/60'
-            }`}
-          >
-            DETR
-          </button>
-        </div>
-
-        <div className="h-5 w-px bg-slate-200 hidden sm:block"></div>
 
         {/* Mode Selector */}
         <div className="flex items-center gap-1.5 p-1 bg-slate-50 border border-slate-200 rounded-lg">

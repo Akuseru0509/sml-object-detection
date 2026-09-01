@@ -11,7 +11,7 @@ export const InferenceStatsBar: React.FC<InferenceStatsBarProps> = ({ detectionR
   const totalVehicles = detectionResult ? detectionResult.totalVehicles + detectionResult.totalPlates : 0;
   const fps = detectionResult?.fps ?? 0;
   const resolution = detectionResult?.resolution ?? 'No image';
-  const modelName = detectionResult?.modelName ?? 'YOLO CPU / Local API';
+  const modelName = detectionResult?.modelName ?? 'DETR CPU / Local API';
 
   return (
     <footer className="h-14 bg-white border-t border-slate-200 flex items-center justify-between px-4 sm:px-8 shrink-0 z-10 text-slate-900">
