@@ -24,6 +24,23 @@ export interface BoundingBox {
   color?: string;
   vehicleType?: string;
   cropUrl?: string;
+  debug?: {
+    ocrCandidates?: Array<{
+      engine?: string;
+      variant?: string;
+      text?: string;
+      rawResponse?: string;
+      normalizedText?: string;
+      score?: number;
+      sentImageDataUrl?: string;
+      sentImageSize?: {
+        width: number;
+        height: number;
+      };
+      error?: string;
+    }>;
+    [key: string]: unknown;
+  };
 }
 
 export interface DetectionResult {
@@ -41,6 +58,8 @@ export interface DetectionResult {
   totalVehicles: number;
   totalPlates: number;
   timestamp: string;
+  ocrEngine?: string;
+  coordinateFormat?: string;
 }
 
 export interface DemoVehicleRecord {

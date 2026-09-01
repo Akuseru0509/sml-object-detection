@@ -1,7 +1,7 @@
 import React from 'react';
 import { BoundingBox, DetectionResult } from '../types';
 import { CLASS_CONFIG } from '../data/sampleData';
-import { Search, ExternalLink, Hash, CheckCircle, Database } from 'lucide-react';
+import { Hash, Database } from 'lucide-react';
 
 interface DetectionResultsTableProps {
   detectionResult: DetectionResult | null;
@@ -9,7 +9,6 @@ interface DetectionResultsTableProps {
   selectedDetectionId: string | null;
   onHoverDetection: (id: string | null) => void;
   onSelectDetection: (id: string | null) => void;
-  onLookupPlate: (plateText: string) => void;
 }
 
 export const DetectionResultsTable: React.FC<DetectionResultsTableProps> = ({
@@ -18,7 +17,6 @@ export const DetectionResultsTable: React.FC<DetectionResultsTableProps> = ({
   selectedDetectionId,
   onHoverDetection,
   onSelectDetection,
-  onLookupPlate,
 }) => {
   if (!detectionResult || detectionResult.detections.length === 0) {
     return (
@@ -58,7 +56,6 @@ export const DetectionResultsTable: React.FC<DetectionResultsTableProps> = ({
               <th className="px-3 py-2.5">BBox Conf</th>
               <th className="px-3 py-2.5">Plate OCR</th>
               <th className="px-3 py-2.5">OCR Conf</th>
-              <th className="px-3 py-2.5 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -126,25 +123,6 @@ export const DetectionResultsTable: React.FC<DetectionResultsTableProps> = ({
                       <span className="text-emerald-600 font-bold">{(det.ocrConfidence * 100).toFixed(0)}%</span>
                     ) : (
                       <span className="text-slate-300">N/A</span>
-                    )}
-                  </td>
-
-                  {/* Action */}
-                  <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                    {hasOcr ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (det.ocrText) onLookupPlate(det.ocrText);
-                        }}
-                        className="px-2.5 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 transition-colors"
-                      >
-                        <Search className="w-3 h-3" />
-                        <span>Lookup</span>
-                      </button>
-                    ) : (
-                      <span className="text-slate-300 text-[10px]">N/A</span>
                     )}
                   </td>
                 </tr>

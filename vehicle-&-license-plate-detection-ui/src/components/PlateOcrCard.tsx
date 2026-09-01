@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { BoundingBox } from '../types';
 import { cropDetectionBox } from '../utils/canvasRenderer';
-import { FileText, Search, CheckCircle2, ShieldAlert, Cpu } from 'lucide-react';
+import { FileText } from 'lucide-react';
 
 interface PlateOcrCardProps {
   currentImage: string | null;
   detections: BoundingBox[];
-  onLookupPlate: (plateText: string) => void;
+  ocrEngine?: string;
   onHoverDetection: (id: string | null) => void;
   hoveredDetectionId: string | null;
 }
@@ -14,14 +14,14 @@ interface PlateOcrCardProps {
 export const PlateOcrCard: React.FC<PlateOcrCardProps> = ({
   currentImage,
   detections,
-  onLookupPlate,
+  ocrEngine,
   onHoverDetection,
   hoveredDetectionId,
 }) => {
   const [croppedMap, setCroppedMap] = useState<Record<string, string>>({});
 
   const plateDetections = detections.filter(
-    (d) => (d.class === 'license_plate' || d.class === 'license_plate_2line') && d.ocrText
+    (d) => d.class === 'license_plate' || d.class === 'license_plate_2line'
   );
 
   // Generate real canvas image crops whenever image or plateDetections change
@@ -54,59 +54,78 @@ export const PlateOcrCard: React.FC<PlateOcrCardProps> = ({
           OCR Stream Results ({plateDetections.length})
         </h2>
         <span className="text-[10px] text-slate-500 font-mono font-bold uppercase tracking-wider bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-          Engine: Tesseract OCR
+          Engine: {ocrEngine || 'Gemini'}
         </span>
       </div>
 
       <div className="space-y-3 font-mono">
         {plateDetections.map((plate) => {
           const isHovered = hoveredDetectionId === plate.id;
-          const cropUrl = croppedMap[plate.id];
-          const confPercent = ((plate.ocrConfidence || 0.92) * 100).toFixed(1);
+          const geminiCandidate = plate.debug?.ocrCandidates?.find(
+            (candidate) => candidate.engine === 'gemini' && candidate.sentImageDataUrl
+          );
+          const cropUrl = geminiCandidate?.sentImageDataUrl || croppedMap[plate.id];
+          const confPercent = plate.ocrConfidence
+            ? `${(plate.ocrConfidence * 100).toFixed(1)}%`
+            : 'N/A';
 
           return (
             <div
               key={plate.id}
               onMouseEnter={() => onHoverDetection(plate.id)}
               onMouseLeave={() => onHoverDetection(null)}
-              className={`flex items-center gap-3 p-2.5 bg-slate-50 border-l-4 border-emerald-500 rounded-r-lg transition-all ${
+              className={`grid grid-cols-[120px_1fr_auto] gap-3 p-2.5 bg-slate-50 border-l-4 border-emerald-500 rounded-r-lg transition-all ${
                 isHovered
                   ? 'bg-emerald-50/50 shadow-sm border-l-emerald-600'
                   : 'hover:bg-slate-100/70'
               }`}
             >
-              {/* Cropped Image ROI */}
-              <div className="w-14 h-9 bg-slate-200 rounded flex items-center justify-center overflow-hidden border border-slate-300 flex-shrink-0">
-                {cropUrl ? (
-                  <img
-                    src={cropUrl}
-                    alt={plate.ocrText}
-                    className="max-w-full max-h-full object-contain filter contrast-125"
-                  />
-                ) : (
-                  <span className="text-[8px] font-bold text-slate-400">ROI</span>
-                )}
+              <div className="flex flex-col gap-1 min-w-0">
+                <div className="h-16 bg-slate-200 rounded flex items-center justify-center overflow-hidden border border-slate-300">
+                  {cropUrl ? (
+                    <img
+                      src={cropUrl}
+                      alt={plate.ocrText || 'Gemini crop'}
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-[8px] font-bold text-slate-400">ROI</span>
+                  )}
+                </div>
+                <div className="text-[8px] text-slate-500 uppercase tracking-wider truncate">
+                  Gemini crop
+                  {geminiCandidate?.sentImageSize
+                    ? ` ${geminiCandidate.sentImageSize.width}x${geminiCandidate.sentImageSize.height}`
+                    : ''}
+                </div>
               </div>
 
               {/* Plate Text & Details */}
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-bold text-slate-800 tracking-wider">
-                  {plate.ocrText}
+                  {plate.ocrText || 'N/A'}
                 </div>
                 <div className="text-[9px] text-slate-500 uppercase tracking-wider">
-                  Confidence: {confPercent}% • {plate.plateType === '2-line' ? '2-Line' : '1-Line'}
+                  Confidence: {confPercent} | {plate.plateType === '2-line' ? '2-Line' : '1-Line'}
                 </div>
+                {geminiCandidate?.text !== undefined && (
+                  <div className="text-[9px] text-slate-500 uppercase tracking-wider truncate">
+                    Gemini raw: {geminiCandidate.text || 'N/A'}
+                  </div>
+                )}
+                {geminiCandidate?.rawResponse && geminiCandidate.rawResponse !== geminiCandidate.text && (
+                  <div className="text-[9px] text-slate-500 uppercase tracking-wider truncate">
+                    Response: {geminiCandidate.rawResponse}
+                  </div>
+                )}
+                {geminiCandidate?.error && (
+                  <div className="text-[9px] text-red-600 uppercase tracking-wider truncate">
+                    Gemini error: {geminiCandidate.error}
+                  </div>
+                )}
               </div>
 
-              {/* Match / Lookup Action Badge */}
-              <button
-                type="button"
-                onClick={() => plate.ocrText && onLookupPlate(plate.ocrText)}
-                className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 hover:bg-emerald-200 px-2 py-1 rounded border border-emerald-300 uppercase tracking-wider flex items-center gap-1 transition-colors flex-shrink-0"
-              >
-                <Search className="w-3 h-3" />
-                <span>Lookup</span>
-              </button>
+              <div className="w-1" />
             </div>
           );
         })}

@@ -2,12 +2,10 @@ import React, { useState } from 'react';
 import { DetectionMode, DetectionModel, DetectionResult } from './types';
 import { runDetectionPipeline } from './utils/detector';
 import { Header } from './components/Header';
-import { PipelineFlow } from './components/PipelineFlow';
 import { ImageViewer } from './components/ImageViewer';
 import { VehicleStatsCards } from './components/VehicleStatsCards';
 import { DetectionResultsTable } from './components/DetectionResultsTable';
 import { PlateOcrCard } from './components/PlateOcrCard';
-import { DatabaseLookupModal } from './components/DatabaseLookupModal';
 import { InferenceStatsBar } from './components/InferenceStatsBar';
 
 export default function App() {
@@ -24,10 +22,6 @@ export default function App() {
   // Cross-component hover and selection sync
   const [hoveredDetectionId, setHoveredDetectionId] = useState<string | null>(null);
   const [selectedDetectionId, setSelectedDetectionId] = useState<string | null>(null);
-
-  // Demo DB lookup modal
-  const [isLookupOpen, setIsLookupOpen] = useState<boolean>(false);
-  const [lookupPlate, setLookupPlate] = useState<string | null>(null);
 
   const handleModeChange = async (newMode: DetectionMode) => {
     setMode(newMode);
@@ -79,11 +73,6 @@ export default function App() {
     }
   };
 
-  const handleLookupPlate = (plateText: string) => {
-    setLookupPlate(plateText);
-    setIsLookupOpen(true);
-  };
-
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col font-sans selection:bg-indigo-600 selection:text-white">
       {/* Top Header Navigation */}
@@ -94,9 +83,6 @@ export default function App() {
         onModelChange={handleModelChange}
         isDetecting={isDetecting}
       />
-
-      {/* Interactive Pipeline Steps Indicator */}
-      <PipelineFlow mode={mode} isDetecting={isDetecting} />
 
       {/* Main Grid Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-6">
@@ -126,7 +112,7 @@ export default function App() {
               <PlateOcrCard
                 currentImage={currentImage}
                 detections={detectionResult.detections}
-                onLookupPlate={handleLookupPlate}
+                ocrEngine={detectionResult.ocrEngine}
                 onHoverDetection={setHoveredDetectionId}
                 hoveredDetectionId={hoveredDetectionId}
               />
@@ -145,7 +131,6 @@ export default function App() {
               selectedDetectionId={selectedDetectionId}
               onHoverDetection={setHoveredDetectionId}
               onSelectDetection={setSelectedDetectionId}
-              onLookupPlate={handleLookupPlate}
             />
           </section>
         </div>
@@ -154,12 +139,6 @@ export default function App() {
       {/* Bottom Performance & Inference Stats Bar */}
       <InferenceStatsBar detectionResult={detectionResult} />
 
-      {/* Demo Vehicle Database Lookup Modal */}
-      <DatabaseLookupModal
-        isOpen={isLookupOpen}
-        onClose={() => setIsLookupOpen(false)}
-        initialPlate={lookupPlate}
-      />
     </div>
   );
 }

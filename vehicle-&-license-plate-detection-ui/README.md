@@ -10,10 +10,11 @@ React/Vite frontend for the local YOLO CPU detection API.
 
 - Node.js
 - Python dependencies from the repository root `requirements.txt`
-- Tesseract OCR installed for OCR text extraction
+- Gemini API key in the repository root `.env` file: `GEMINI='your-key'`
+- VietOCR weights at `models/ocr/vietocr/vgg_seq2seq.pth` for local fallback OCR
 
-The backend auto-detects `C:\Program Files\Tesseract-OCR\tesseract.exe` and `TESSERACT_CMD`.
-The app still returns YOLO detections if Tesseract is not installed; OCR fields are omitted.
+The backend uses Gemini first, then VietOCR.
+It still returns object detections if both OCR engines are unavailable; OCR fields are omitted.
 
 ## Run Locally
 

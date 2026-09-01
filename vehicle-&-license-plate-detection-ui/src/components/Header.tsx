@@ -1,6 +1,5 @@
 import React from 'react';
 import { DetectionMode, DetectionModel } from '../types';
-import { Cpu, ShieldCheck, Layers, Sparkles } from 'lucide-react';
 
 interface HeaderProps {
   mode: DetectionMode;
@@ -20,11 +19,8 @@ export const Header: React.FC<HeaderProps> = ({ mode, model, onModeChange, onMod
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-800">
-              VISION<span className="text-indigo-600 underline decoration-2 underline-offset-4">DETECT</span> PRO
+              HOCTHONGKE
             </h1>
-            <span className="hidden sm:inline-flex px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-500 uppercase tracking-widest border border-slate-200">
-              Internal v2.4.0
-            </span>
           </div>
         </div>
       </div>
