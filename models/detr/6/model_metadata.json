@@ -10,7 +10,12 @@
     "5": "license_plate_2line"
   },
   "image_size": 640,
-  "source_label_format": "normalized class_id x1 y1 x2 y2",
+  "data_contract_version": 3,
+  "source_label_format": "class_id x_min y_min x_max y_max",
+  "source_coordinates": "absolute_pixel_xyxy",
+  "prepared_label_format": "class_id x_min y_min x_max y_max",
+  "prepared_coordinates": "absolute_pixel_xyxy",
+  "transformer_annotation_adapter": "pixel XYXY -> COCO xywh in TransformerCollator",
   "prediction_box_format": "absolute source-image x1 y1 x2 y2",
   "checkpoint_selection_metric": "validation_mAP50"
 }
