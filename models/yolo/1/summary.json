@@ -1,0 +1,132 @@
+{
+  "model": "yolo",
+  "task": "plate_only",
+  "checkpoint": "/kaggle/working/artifacts/checkpoints/yolo/plate_only/best.pt",
+  "checkpoint_selection_metric": "validation_mAP50",
+  "best_epoch": -1,
+  "best_score": 0.88666,
+  "metrics": {
+    "metrics/precision(B)": 0.9051421252641518,
+    "metrics/recall(B)": 0.8194774346793349,
+    "metrics/mAP50(B)": 0.8866436549473596,
+    "metrics/mAP50-95(B)": 0.8204791825509652,
+    "fitness": 0.8204791825509652
+  },
+  "elapsed_seconds": 225.7883031670001,
+  "smoke_test": {
+    "status": "passed",
+    "model": "yolo",
+    "task": "plate_only",
+    "epochs": 1,
+    "selection": {
+      "train": {
+        "selected": 76,
+        "available": 1520,
+        "classes": [
+          0
+        ],
+        "min_aspect_ratio": 0.7483333333333333,
+        "max_aspect_ratio": 1.6129032258064515
+      },
+      "val": {
+        "selected": 17,
+        "available": 326,
+        "classes": [
+          0
+        ],
+        "min_aspect_ratio": 0.7483333333333333,
+        "max_aspect_ratio": 1.3392857142857142
+      }
+    },
+    "train_batch_size": 2,
+    "checkpoint": "/kaggle/working/artifacts/smoke_tests/yolo/plate_only/native/weights/best.pt",
+    "elapsed_seconds": 147.28126685300003
+  },
+  "validation_metrics": {
+    "iou": 0.9525095847291006,
+    "precision": 0.8554216867469879,
+    "f1": 0.8462455303933254,
+    "recall": 0.8372641509433962,
+    "accuracy": 0.7334710743801653,
+    "true_positives": 355,
+    "false_positives": 60,
+    "false_negatives": 69,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.8886912057569678,
+    "map75": 0.8730440181645549,
+    "map50_95": 0.824606076802875,
+    "per_class_ap": {
+      "license_plate_2line": {
+        "ap50": 0.8886912057569678,
+        "ap75": 0.8730440181645549,
+        "map50_95": 0.824606076802875,
+        "targets": 424
+      }
+    },
+    "per_class_metrics": {
+      "license_plate_2line": {
+        "iou": 0.9525095847291006,
+        "precision": 0.8554216867469879,
+        "f1": 0.8462455303933254,
+        "recall": 0.8372641509433962,
+        "accuracy": 0.7334710743801653,
+        "true_positives": 355,
+        "false_positives": 60,
+        "false_negatives": 69,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.8372641509433962,
+    "vehicle_macro_ap50": null,
+    "latency_ms_per_image": 11.93946196625791,
+    "peak_vram_mib": 2979.4873046875
+  },
+  "test_metrics": {
+    "iou": 0.9541401143546577,
+    "precision": 0.8516624040920716,
+    "f1": 0.8505747126436782,
+    "recall": 0.8494897959183674,
+    "accuracy": 0.74,
+    "true_positives": 333,
+    "false_positives": 58,
+    "false_negatives": 59,
+    "confidence_threshold": 0.25,
+    "iou_threshold": 0.5,
+    "accuracy_definition": "TP / (TP + FP + FN)",
+    "map50": 0.8907372652142054,
+    "map75": 0.8695079867317977,
+    "map50_95": 0.8249678158214719,
+    "per_class_ap": {
+      "license_plate_2line": {
+        "ap50": 0.8907372652142054,
+        "ap75": 0.8695079867317977,
+        "map50_95": 0.8249678158214719,
+        "targets": 392
+      }
+    },
+    "per_class_metrics": {
+      "license_plate_2line": {
+        "iou": 0.9541401143546577,
+        "precision": 0.8516624040920716,
+        "f1": 0.8505747126436782,
+        "recall": 0.8494897959183674,
+        "accuracy": 0.74,
+        "true_positives": 333,
+        "false_positives": 58,
+        "false_negatives": 59,
+        "confidence_threshold": 0.25,
+        "iou_threshold": 0.5,
+        "accuracy_definition": "TP / (TP + FP + FN)"
+      }
+    },
+    "plate_recall": 0.8494897959183674,
+    "vehicle_macro_ap50": null,
+    "latency_ms_per_image": 10.618731947692,
+    "peak_vram_mib": 2988.56884765625
+  },
+  "artifact": "/kaggle/working/output.zip"
+}

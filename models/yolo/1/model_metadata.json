@@ -1,0 +1,15 @@
+{
+  "model": "yolo",
+  "task": "plate_only",
+  "class_names": {
+    "0": "license_plate_2line"
+  },
+  "image_size": 640,
+  "data_contract_version": 3,
+  "source_label_format": "class_id x_min y_min x_max y_max",
+  "source_coordinates": "absolute_pixel_xyxy",
+  "prepared_yolo_label_format": "class_id x_center y_center width height",
+  "prepared_yolo_coordinates": "normalized_xywh_0_1",
+  "prediction_box_format": "absolute source-image x1 y1 x2 y2",
+  "checkpoint_selection_metric": "validation_mAP50"
+}
